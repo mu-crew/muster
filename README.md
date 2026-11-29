@@ -90,6 +90,26 @@ muster is tsesh, renamed in 3.0.0 (the repo was `tmux-session-picker`):
   `~/.config/tsesh/config.toml` (and `~/.config/tmux/tms.toml`) are still read,
   with a warning to move them
 
+## Leaving TPM
+
+If you installed muster as a TPM plugin, switch to the npm install:
+
+1. `npm install -g @mu-crew/muster`.
+2. In `~/.tmux.conf`, remove `set -g @plugin 'mu-crew/muster'` (or the old
+   `mu-crew/tmux-session-picker`) and add `run-shell "muster bind"`. Sourcing
+   `mu-crew.conf` runs it for you.
+3. Reload tmux (`tmux source-file ~/.tmux.conf`). `muster bind` rebinds
+   `prefix s` / `a` / `g` / `T` to the npm install.
+4. Remove the old plugin directory: run `~/.tmux/plugins/tpm/bin/clean_plugins`,
+   or delete `~/.tmux/plugins/tmux-session-picker`.
+5. Rename `TSESH_*` environment variables to `MUSTER_*` and `@tsesh_key_*`
+   tmux options to `@muster_key_*`. The old names are ignored without a warning.
+6. Move `~/.config/tsesh/config.toml` (or `~/.config/tmux/tms.toml`) to
+   `~/.config/muster/config.toml`. The old paths still work, with a warning.
+7. Remove any PATH entry for `~/.tmux/plugins/tmux-session-picker/bin`, in your
+   shell or Rex config. Use npm's global bin directory (`$(npm prefix -g)/bin`).
+8. Delete `~/.local/state/tsesh`. It is a cache that muster rebuilds.
+
 ## Keys
 
 | Key | Does |
