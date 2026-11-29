@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-29
+
 ### Added
 
 - **Rex.** tsesh runs in a Rex pane as it does in tmux, and lists this
