@@ -21,12 +21,22 @@ import json, os, sys
 args = sys.argv[1:]
 with open({str(log_path)!r}, "a") as fh:
     fh.write(json.dumps(args) + "\\n")
+ambiguous = os.environ.get("FAKE_REX_AMBIGUOUS")
+if ambiguous and "session.select" in args and "-C" not in args:
+    print("Error: client target default is ambiguous: multiple app clients are connected",
+          file=sys.stderr)
+    sys.exit(1)
 if "client" in args and "ls" in args:
     kind = os.environ.get("FAKE_REX_CLIENT_KIND", "app")
-    print(json.dumps({{"clients": [
+    clients = [
         {{"client_id": "client:cli", "info": {{"kind": "cli"}}}},
-        {{"client_id": "client:01ab", "info": {{"kind": kind, "label": "mac"}}}},
-    ]}}))
+        {{"client_id": "client:01ab", "info": {{"kind": kind, "label": "mac"}},
+          "principal": {{"pid": 111}}}},
+    ]
+    if ambiguous:
+        clients.append({{"client_id": "client:02cd", "info": {{"kind": "app", "label": "other"}},
+                        "principal": {{"pid": 222}}}})
+    print(json.dumps({{"clients": clients}}))
 elif "ls" in args:
     print(json.dumps({{"sessions": [
         {{"session_id": "session:r1", "label": "dotfiles"}},
@@ -173,6 +183,48 @@ class RexIntegration(unittest.TestCase):
         self.assertEqual(
             self.rex_calls(),
             [["--autostart=false", "do", "session.select", "session_id=session:r1"]],
+        )
+
+    def _ambiguous_select(self, local_pids=(111,)):
+        os.environ["FAKE_REX_AMBIGUOUS"] = "1"
+        try:
+            with (
+                mock.patch.object(tsesh, "pid_runs_rex_app", side_effect=lambda p: p in local_pids),
+                mock.patch.object(tsesh, "raise_rex_app"),
+            ):
+                return tsesh.rex_select_session("session:r1")
+        finally:
+            os.environ.pop("FAKE_REX_AMBIGUOUS", None)
+
+    def test_select_retries_at_the_local_app_when_several_apps_are_connected(self):
+        # Another Mac's Rex.app attached over ssh is a second app client; only
+        # the one whose process is a local Rex.app is this machine's.
+        self.assertEqual(self._ambiguous_select(), 0)
+        select = ["do", "session.select", "session_id=session:r1"]
+        self.assertEqual(
+            self.rex_calls(),
+            [
+                ["--autostart=false", *select],
+                CLIENT_LS,
+                ["--autostart=false", "-C", "client:01ab", *select],
+            ],
+        )
+
+    def test_select_reports_ambiguity_when_no_app_is_local(self):
+        with mock.patch.object(tsesh, "report_failure") as report:
+            self.assertEqual(self._ambiguous_select(local_pids=()), 1)
+        self.assertIn("REX_CLIENT", report.call_args.args[0])
+        self.assertEqual(len(self.rex_calls()), 2)  # select, client ls: no blind retry
+
+    def test_rex_client_env_skips_the_ambiguity_retry(self):
+        os.environ["REX_CLIENT"] = "other"
+        try:
+            self.assertEqual(self._ambiguous_select(), 0)
+        finally:
+            os.environ.pop("REX_CLIENT", None)
+        self.assertEqual(
+            self.rex_calls(),
+            [["--autostart=false", "-C", "other", "do", "session.select", "session_id=session:r1"]],
         )
 
     def test_open_tmux_session_from_rex_opens_new_tab(self):

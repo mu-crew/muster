@@ -68,5 +68,5 @@ view (see its `docs/rex.md`).
 | Variable | Effect |
 | --- | --- |
 | `TSESH_REX` | The `rex` to run (default `rex` on `PATH`). Set it empty to turn Rex support off. |
-| `REX_CLIENT` | The Rex.app client to show sessions in, by label or ID. Rex rows are listed only when it is connected. |
+| `REX_CLIENT` | The Rex.app client to show sessions in, by label or ID. Rex rows are listed only when it is connected. Unset, tsesh uses this machine's own Rex.app when another machine's is also attached to the server; set it when that cannot be told apart. |
 | `REX_SERVER` | Ignored: tsesh always talks to this machine's Rex server. |

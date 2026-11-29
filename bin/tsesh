@@ -1254,16 +1254,76 @@ def rex_session_windows(target: str) -> tuple[str, list[str]]:
     return clean_field(info.get("session_id")), ids
 
 
+def pid_runs_rex_app(pid: object) -> bool:
+    """Whether PID is a Rex.app process on this machine. A Rex.app on another
+    machine reaches this server through ssh, so its client's pid is sshd's."""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return "Rex.app/" in out
+
+
+def rex_local_app_client() -> str:
+    """The client ID of the one Rex.app running on this machine, or "" when
+    there is none or it cannot be told apart. Needed only when several app
+    clients are connected, e.g. another Mac's Rex.app attached over ssh."""
+    clients = rex_json("--timeout", "1s", "client", "ls", "--json").get("clients")
+    local = []
+    for entry in clients if isinstance(clients, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        info = entry.get("info")
+        if not isinstance(info, dict) or info.get("kind") != "app":
+            continue
+        principal = entry.get("principal")
+        pid = principal.get("pid") if isinstance(principal, dict) else None
+        if pid_runs_rex_app(pid) and (cid := clean_field(entry.get("client_id"))):
+            local.append(cid)
+    return local[0] if len(local) == 1 else ""
+
+
 def rex_select_session(session_id: str, window_id: str = "") -> int:
-    """Show SESSION_ID (and WINDOW_ID) in Rex.app, then raise it."""
-    client = os.environ.get("REX_CLIENT")
-    proc = rex_call(
-        *(["-C", client] if client else []),
-        "do",
-        "session.select",
-        f"session_id={session_id}",
-        *([f"window_id={window_id}"] if window_id.startswith("window:") else []),
-    )
+    """Show SESSION_ID (and WINDOW_ID) in Rex.app, then raise it.
+
+    With several app clients connected, rex refuses an untargeted select as
+    ambiguous: retry once, aimed at this machine's own Rex.app. $REX_CLIENT
+    always wins."""
+    client = os.environ.get("REX_CLIENT") or ""
+
+    def select(target: str) -> subprocess.CompletedProcess[str] | None:
+        return rex_call(
+            *(["-C", target] if target else []),
+            "do",
+            "session.select",
+            f"session_id={session_id}",
+            *([f"window_id={window_id}"] if window_id.startswith("window:") else []),
+        )
+
+    proc = select(client)
+    if (
+        not client
+        and proc is not None
+        and proc.returncode != 0
+        and "ambiguous" in proc.stderr
+        and (client := rex_local_app_client())
+    ):
+        proc = select(client)
+    if proc is not None and proc.returncode != 0 and "ambiguous" in proc.stderr:
+        report_failure(
+            f"rex session.select {session_id}: several Rex.app clients are connected"
+            " and none is this machine's; set $REX_CLIENT to the label of the one to use"
+        )
+        return 1
     if proc is None or proc.returncode != 0:
         return rex_report(proc, f"rex session.select {session_id}")
     raise_rex_app()
