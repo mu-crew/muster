@@ -1,17 +1,18 @@
 # ~/.config/muster/config.toml -- every key is optional.
 
-# Directories to scan in find mode (^f), relative to $HOME.
+# How deep the find view (ctrl-f) scans below $HOME. Default: 2.
 find_max_depth = 2
-# {path} is replaced with the shell-quoted directory. Default: eza if
-# installed, else ls -la.
+# {path} is replaced with the shell-quoted directory. Default: eza (as below) if
+# installed, else ls -la {path}.
 preview_command = "eza --all --git --icons --color=always {path}"
 # Open the picker on the sessions view once you have at least this many.
-# 0 disables.
+# Default: 0, which disables it.
 live_session_threshold = 5
 # true: query tokens match as literal substrings. Prefix a token with ' for
-# fuzzy. false: classic fzf fuzzy matching.
+# fuzzy. false: classic fzf fuzzy matching. Default: true.
 fzf_exact = false
-# Path segments that hide a directory and everything under it.
+# Path segments that hide a directory and everything under it. These are the
+# defaults, as is noisy_basenames below (directory names never offered).
 blacklist = [".cache", ".config", ".local", "Library", "tmp"]
 noisy_basenames = ["node_modules", "target", "dist", "build", ".git"]
 

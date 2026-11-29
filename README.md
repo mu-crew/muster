@@ -33,21 +33,27 @@ What it is not:
 On vtmux >= 3.8-rc3 (`set -s vtmux-program-status on`) the state column is
 native, read from `#{session_program_state}`. On vanilla tmux 3.8, which drops
 OSC 7501, the picker, zoxide, root-dir, kill and last-session all work; the
-state column is blank and local agents do not appear in `prefix a`. murmur 3.0
+state column is blank and local agents do not appear in `prefix a`. murmur 3.x
 sees no local panes there; murmur 2.x (branch `release/2.x`) is the clean out.
 
 ## Install
 
-Needs tmux 3.2+, Python 3.11+ and [fzf](https://github.com/junegunn/fzf) 0.46+.
+Needs tmux 3.2+ (or vtmux), Python 3.11+ and
+[fzf](https://github.com/junegunn/fzf) 0.46+.
 [zoxide](https://github.com/ajeetdsouza/zoxide), [fd](https://github.com/sharkdp/fd)
 and [eza](https://github.com/eza-community/eza) are used when present.
-With npm, the `muster` command goes on PATH (for Rex panes and scripts too):
+[murmur](https://github.com/mu-crew/murmur) (agents view, jumps to agents on
+other hosts) and [Rex](https://www.superlogical.com/rex) are optional.
+
+With npm, the `muster` command goes on PATH (for Rex panes and scripts too).
+npm does not bind any keys:
 
 ```sh
 npm install -g @mu-crew/muster
 ```
 
-With [TPM](https://github.com/tmux-plugins/tpm), which binds the keys:
+With [TPM](https://github.com/tmux-plugins/tpm), which only binds the keys in
+tmux or vtmux (it does not put `muster` on PATH):
 
 ```tmux
 set -g @plugin 'mu-crew/muster'
@@ -55,8 +61,26 @@ set -g @plugin 'mu-crew/muster'
 
 Without TPM, clone the repo and add
 `run-shell ~/path/to/muster/muster.tmux` to `~/.tmux.conf`.
-Releases are git tags; pin one with
+
+Releases are git tags and npm versions. Pin one with
+`npm install -g @mu-crew/muster@X.Y.Z` and
 `set -g @plugin 'mu-crew/muster#vX.Y.Z'`.
+
+## Upgrading from tsesh
+
+muster is tsesh, renamed in 3.0.0 (the repo was `tmux-session-picker`):
+
+- the binary is `muster` (was `tsesh`), the entry point `muster.tmux`, and the
+  npm package `@mu-crew/muster`
+- TPM: replace `set -g @plugin 'mu-crew/tmux-session-picker'` with
+  `set -g @plugin 'mu-crew/muster'`, and point any binding that ran `tsesh`
+  at `muster`
+- environment variables `TSESH_*` are `MUSTER_*`
+- tmux options `@tsesh_key_*` are `@muster_key_*`
+- the state directory is `$XDG_STATE_HOME/muster` (cached views are rebuilt)
+- the config is `~/.config/muster/config.toml`; the old
+  `~/.config/tsesh/config.toml` (and `~/.config/tmux/tms.toml`) are still read,
+  with a warning to move them
 
 ## Keys
 
@@ -81,9 +105,10 @@ Set an option to move a key, or to `""` to unbind it.
 Run `muster pick-and-connect` in a Rex pane, or bind it in a floating layer:
 [mu-crew/dotfiles](https://github.com/mu-crew/dotfiles) does that with
 `cmd+b s` (picker) and `cmd+b a` or `cmd+j` (agents), matching `prefix s` and
-`prefix a`. Rex sessions are listed only when a Rex.app is connected to this
-machine's Rex server, since nothing else can show one. Details are in
-[docs/rex.md](docs/rex.md).
+`prefix a`. Rex sessions are listed only when a Rex.app runs on this machine
+and is connected to its Rex server, since nothing else can show one. Showing a
+session (`rex do`) needs Remote Control enabled in Rex.app under Settings >
+General. Details are in [docs/rex.md](docs/rex.md).
 
 ## More
 

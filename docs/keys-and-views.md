@@ -53,7 +53,11 @@ open at a new width, lists fresh rows as before.
 
 ## Command line
 
-`bin/muster` also works on its own, outside a popup: `muster pick-and-connect`.
+`muster` also works on its own, outside a popup: `muster pick-and-connect`
+(from npm, or `bin/muster` in a clone). Its commands are `pick-and-connect`,
+`picker` (prints the chosen row), `list` (prints the rows), `connect TARGET`
+(a session name or a directory; `--pane` uses a tmux pane's directory, as
+`prefix T` does), `last` and `kill`.
 
 `muster list|picker|pick-and-connect --mode` takes `all`, `sessions`, `find` or
 `agents`; `muster list --mode agents --crew` includes crew agents. `muster last`

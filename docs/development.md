@@ -35,5 +35,5 @@ for up to a minute, instead of sleeping a fixed time.
 
 ## Releasing
 
-Releases are git tags; see [RELEASING.md](../RELEASING.md) and
-[CHANGELOG.md](../CHANGELOG.md).
+A release is a git tag and an npm publish of `@mu-crew/muster`; see
+[RELEASING.md](../RELEASING.md) and [CHANGELOG.md](../CHANGELOG.md).
