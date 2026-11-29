@@ -92,11 +92,9 @@ class RexIntegration(unittest.TestCase):
             tsesh, "pid_runs_rex_app", side_effect=lambda pid: pid == 111
         )
         self.local_app.start()
-        tsesh._LOCAL_REX_APPS = None
 
     def tearDown(self):
         self.local_app.stop()
-        tsesh._LOCAL_REX_APPS = None
         for k, v in self.saved.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -225,9 +223,7 @@ class RexIntegration(unittest.TestCase):
 
     def test_has_app_needs_a_rex_app_on_this_machine(self):
         with mock.patch.object(tsesh, "pid_runs_rex_app", return_value=False):
-            tsesh._LOCAL_REX_APPS = None
             self.assertFalse(tsesh.rex_has_app())
-        tsesh._LOCAL_REX_APPS = None
         self.assertTrue(tsesh.rex_has_app())
 
     def _ambiguous_select(self, local_pids=(111,), remotes=1):
@@ -262,14 +258,14 @@ class RexIntegration(unittest.TestCase):
 
     def test_select_retries_at_the_local_app_when_several_apps_are_connected(self):
         # Another Mac's Rex.app attached over ssh is a second app client; only
-        # the one whose process is a local Rex.app is this machine's.
+        # the one whose process is a local Rex.app is this machine's, pinned
+        # directly with -C without a wasted untargeted attempt.
         self.assertEqual(self._ambiguous_select(), 0)
         select = ["do", "session.select", "session_id=session:r1"]
         self.assertEqual(
             self.rex_calls(),
             [
                 CLIENT_LS,
-                ["--autostart=false", *select],
                 ["--autostart=false", "-C", "client:01ab", *select],
             ],
         )
@@ -369,6 +365,10 @@ class RexIntegration(unittest.TestCase):
         )
         self.assertEqual(
             calls[3],
+            CLIENT_LS,
+        )
+        self.assertEqual(
+            calls[4],
             [
                 "--autostart=false",
                 "do",
@@ -404,8 +404,9 @@ class RexIntegration(unittest.TestCase):
                 os.path.realpath(project),
             ],
         )
+        self.assertEqual(calls[5], CLIENT_LS)
         self.assertEqual(
-            calls[5],
+            calls[6],
             [
                 "--autostart=false",
                 "do",
@@ -425,8 +426,9 @@ class RexIntegration(unittest.TestCase):
         self.assertEqual(rc, 0)
         calls = self.rex_calls()
         self.assertEqual(calls[1], CLIENT_LS)
+        self.assertEqual(calls[2], CLIENT_LS)
         self.assertEqual(
-            calls[2],
+            calls[3],
             ["--autostart=false", "do", "session.select", "session_id=session:r1"],
         )
 
