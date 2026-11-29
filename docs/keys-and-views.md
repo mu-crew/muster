@@ -57,7 +57,8 @@ open at a new width, lists fresh rows as before.
 (from npm, or `bin/muster` in a clone). Its commands are `pick-and-connect`,
 `picker` (prints the chosen row), `list` (prints the rows), `connect TARGET`
 (a session name or a directory; `--pane` uses a tmux pane's directory, as
-`prefix T` does), `last` and `kill`.
+`prefix T` does), `last`, `kill` and `bind` (binds the tmux keys; see the
+README).
 
 `muster list|picker|pick-and-connect --mode` takes `all`, `sessions`, `find` or
 `agents`; `muster list --mode agents --crew` includes crew agents. `muster last`
