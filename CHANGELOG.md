@@ -14,10 +14,12 @@ versions follow [SemVer](https://semver.org/).
   session named after it, with its `startup` and `split`. Rex rows preview
   their windows and focused pane, and `ctrl-x` kills them. See
   [docs/rex.md](docs/rex.md).
-- Showing a Rex session works while another Mac's Rex.app is attached to this
-  machine's server. Rex refuses an untargeted select as ambiguous with two app
-  clients; tsesh retries at the client whose process is this machine's own
-  Rex.app. `$REX_CLIENT` still wins.
+- Showing a Rex session works while other machines' Rex.apps are attached to
+  this machine's server. A session is shown only in the Rex.app running here
+  (its process is `Rex.app`, not sshd): Rex refuses an untargeted select while
+  several app clients are connected, so tsesh aims it there. A Rex.app that is
+  not on this machine is never used, and Rex rows are listed only when one is.
+  `$REX_CLIENT` still names a client explicitly.
 - The agents view has a `mux` column (`tmux` or `rex`), and the all view's
   attention rows name the multiplexer.
 - From a Rex pane, `murmur jump` to a tmux agent lands on its new tab, also

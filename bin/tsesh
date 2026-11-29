@@ -1159,7 +1159,9 @@ def raise_rex_app() -> None:
         )
 
 
-def rex_call(*args: str, timeout: float | None = None) -> subprocess.CompletedProcess[str] | None:
+def rex_call(
+    *args: str, timeout: float | None = None
+) -> subprocess.CompletedProcess[str] | None:
     """Run ``rex --autostart=false ARGS`` against this machine's server,
     output captured; None when rex is missing, cannot start, or times out."""
     exe = rex_command()
@@ -1206,16 +1208,18 @@ def rex_report(proc: subprocess.CompletedProcess[str] | None, what: str) -> int:
 
 
 def rex_has_app() -> bool:
-    """Whether this machine's Rex server has a Rex.app to show a session in:
-    an ``app`` client (``rex client ls``), and with $REX_CLIENT set, that one
-    by label or ID. A headless server (Linux, no app yet) has only CLI ones."""
-    clients = rex_json("--timeout", "1s", "client", "ls", "--json").get("clients")
+    """Whether this machine has a Rex.app to show a session in: a Rex.app
+    running here (see rex_local_app_ids), or with $REX_CLIENT set, that app
+    client by label or ID. A headless server (Linux, no app yet) has none."""
     want = os.environ.get("REX_CLIENT")
+    if not want:
+        return bool(rex_local_app_ids())
+    clients = rex_json("--timeout", "1s", "client", "ls", "--json").get("clients")
     for entry in clients if isinstance(clients, list) else []:
         info = entry.get("info") if isinstance(entry, dict) else None
         if not isinstance(info, dict) or info.get("kind") != "app":
             continue
-        if not want or info.get("label") == want or str(entry.get("client_id", "")).endswith(want):
+        if info.get("label") == want or str(entry.get("client_id", "")).endswith(want):
             return True
     return False
 
@@ -1273,31 +1277,38 @@ def pid_runs_rex_app(pid: object) -> bool:
     return "Rex.app/" in out
 
 
-def rex_local_app_client() -> str:
-    """The client ID of the one Rex.app running on this machine, or "" when
-    there is none or it cannot be told apart. Needed only when several app
-    clients are connected, e.g. another Mac's Rex.app attached over ssh."""
-    clients = rex_json("--timeout", "1s", "client", "ls", "--json").get("clients")
-    local = []
-    for entry in clients if isinstance(clients, list) else []:
-        if not isinstance(entry, dict):
-            continue
-        info = entry.get("info")
-        if not isinstance(info, dict) or info.get("kind") != "app":
-            continue
-        principal = entry.get("principal")
-        pid = principal.get("pid") if isinstance(principal, dict) else None
-        if pid_runs_rex_app(pid) and (cid := clean_field(entry.get("client_id"))):
-            local.append(cid)
-    return local[0] if len(local) == 1 else ""
+_LOCAL_REX_APPS: list[str] | None = None
+
+
+def rex_local_app_ids() -> list[str]:
+    """Client IDs of the Rex.app clients running on this machine. Another
+    machine's Rex.app attached to this server over ssh is left out: a session
+    shown there would be on someone else's screen. Read once per run."""
+    global _LOCAL_REX_APPS
+    if _LOCAL_REX_APPS is None:
+        clients = rex_json("--timeout", "1s", "client", "ls", "--json").get("clients")
+        ids = []
+        for entry in clients if isinstance(clients, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            info = entry.get("info")
+            if not isinstance(info, dict) or info.get("kind") != "app":
+                continue
+            principal = entry.get("principal")
+            pid = principal.get("pid") if isinstance(principal, dict) else None
+            if pid_runs_rex_app(pid) and (cid := clean_field(entry.get("client_id"))):
+                ids.append(cid)
+        _LOCAL_REX_APPS = ids
+    return _LOCAL_REX_APPS
 
 
 def rex_select_session(session_id: str, window_id: str = "") -> int:
-    """Show SESSION_ID (and WINDOW_ID) in Rex.app, then raise it.
+    """Show SESSION_ID (and WINDOW_ID) in this machine's Rex.app, then raise it.
 
-    With several app clients connected, rex refuses an untargeted select as
-    ambiguous: retry once, aimed at this machine's own Rex.app. $REX_CLIENT
-    always wins."""
+    Only a Rex.app running here will do, whatever else is attached to the
+    server. $REX_CLIENT names one explicitly and skips that check. Rex refuses
+    an untargeted select while other app clients are connected, so it is then
+    aimed at the local one."""
     client = os.environ.get("REX_CLIENT") or ""
 
     def select(target: str) -> subprocess.CompletedProcess[str] | None:
@@ -1309,21 +1320,25 @@ def rex_select_session(session_id: str, window_id: str = "") -> int:
             *([f"window_id={window_id}"] if window_id.startswith("window:") else []),
         )
 
-    proc = select(client)
-    if (
-        not client
-        and proc is not None
-        and proc.returncode != 0
-        and "ambiguous" in proc.stderr
-        and (client := rex_local_app_client())
-    ):
+    if client:
         proc = select(client)
-    if proc is not None and proc.returncode != 0 and "ambiguous" in proc.stderr:
-        report_failure(
-            f"rex session.select {session_id}: several Rex.app clients are connected"
-            " and none is this machine's; set $REX_CLIENT to the label of the one to use"
-        )
-        return 1
+    else:
+        local = rex_local_app_ids()
+        if not local:
+            report_failure(
+                f"rex session.select {session_id}: Rex.app is not connected to this"
+                " machine's Rex server; set $REX_CLIENT to name the one to use"
+            )
+            return 1
+        if len(local) > 1:
+            report_failure(
+                f"rex session.select {session_id}: several Rex.app run on this machine;"
+                " set $REX_CLIENT to the label of the one to use"
+            )
+            return 1
+        proc = select("")
+        if proc is not None and proc.returncode != 0 and "ambiguous" in proc.stderr:
+            proc = select(local[0])
     if proc is None or proc.returncode != 0:
         return rex_report(proc, f"rex session.select {session_id}")
     raise_rex_app()
@@ -1350,7 +1365,9 @@ def rex_open_tmux_tab(label: str, target: str) -> int:
         return rex_report(proc, "rex window new")
     session_id = rex_session_windows(here)[0]
     if session_id:
-        rex_select_session(session_id, clean_field(json_object(proc.stdout).get("window_id")))
+        rex_select_session(
+            session_id, clean_field(json_object(proc.stdout).get("window_id"))
+        )
     return 0
 
 
@@ -1366,7 +1383,11 @@ def rex_create_and_select(
         return rex_report(proc, f"rex new {safe_name}")
     data = json_object(proc.stdout)
     windows = data.get("initial_windows")
-    first = windows[0] if isinstance(windows, list) and windows and isinstance(windows[0], dict) else {}
+    first = (
+        windows[0]
+        if isinstance(windows, list) and windows and isinstance(windows[0], dict)
+        else {}
+    )
     blocks = first.get("block_ids")
     block = clean_field(blocks[0]) if isinstance(blocks, list) and blocks else ""
     if startup and block:
@@ -2855,9 +2876,11 @@ def connect_agent(payload: EntryPayload) -> int:
         return 1
     # stdio stays inherited: jump may need the tty (ssh, a hardware-key tap).
     code = murmur_jump_in_rex(
-        lambda: subprocess.run(
-            [exe, "jump", payload.jump_target], env=murmur_jump_env(), check=False
-        ).returncode
+        lambda: (
+            subprocess.run(
+                [exe, "jump", payload.jump_target], env=murmur_jump_env(), check=False
+            ).returncode
+        )
     )
     if code != 0:
         report_failure(f"murmur jump {payload.jump_target} failed (exit {code})")

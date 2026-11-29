@@ -87,8 +87,16 @@ class RexIntegration(unittest.TestCase):
         }
         os.environ["TSESH_REX"] = str(self.fake_rex)
         os.environ["TSESH_CONFIG"] = str(self.cfg)
+        # The fake server's app client (pid 111) is this machine's Rex.app.
+        self.local_app = mock.patch.object(
+            tsesh, "pid_runs_rex_app", side_effect=lambda pid: pid == 111
+        )
+        self.local_app.start()
+        tsesh._LOCAL_REX_APPS = None
 
     def tearDown(self):
+        self.local_app.stop()
+        tsesh._LOCAL_REX_APPS = None
         for k, v in self.saved.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -199,8 +207,28 @@ class RexIntegration(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(
             self.rex_calls(),
-            [["--autostart=false", "do", "session.select", "session_id=session:r1"]],
+            [
+                CLIENT_LS,
+                ["--autostart=false", "do", "session.select", "session_id=session:r1"],
+            ],
         )
+
+    def test_select_refuses_a_lone_rex_app_that_is_not_on_this_machine(self):
+        # The only app client is another machine's: showing there would steer its screen.
+        with (
+            mock.patch.object(tsesh, "pid_runs_rex_app", return_value=False),
+            mock.patch.object(tsesh, "report_failure") as report,
+        ):
+            self.assertEqual(tsesh.rex_select_session("session:r1"), 1)
+        self.assertIn("not connected", report.call_args.args[0])
+        self.assertEqual(self.rex_calls(), [CLIENT_LS])
+
+    def test_has_app_needs_a_rex_app_on_this_machine(self):
+        with mock.patch.object(tsesh, "pid_runs_rex_app", return_value=False):
+            tsesh._LOCAL_REX_APPS = None
+            self.assertFalse(tsesh.rex_has_app())
+        tsesh._LOCAL_REX_APPS = None
+        self.assertTrue(tsesh.rex_has_app())
 
     def _ambiguous_select(self, local_pids=(111,), remotes=1):
         os.environ["FAKE_REX_AMBIGUOUS"] = "1"
@@ -240,17 +268,17 @@ class RexIntegration(unittest.TestCase):
         self.assertEqual(
             self.rex_calls(),
             [
-                ["--autostart=false", *select],
                 CLIENT_LS,
+                ["--autostart=false", *select],
                 ["--autostart=false", "-C", "client:01ab", *select],
             ],
         )
 
-    def test_select_reports_ambiguity_when_no_app_is_local(self):
+    def test_select_reports_several_local_apps_instead_of_guessing(self):
         with mock.patch.object(tsesh, "report_failure") as report:
-            self.assertEqual(self._ambiguous_select(local_pids=()), 1)
+            self.assertEqual(self._ambiguous_select(local_pids=(111, 222)), 1)
         self.assertIn("REX_CLIENT", report.call_args.args[0])
-        self.assertEqual(len(self.rex_calls()), 2)  # select, client ls: no blind retry
+        self.assertEqual(self.rex_calls(), [CLIENT_LS])  # no select attempted
 
     def test_rex_client_env_skips_the_ambiguity_retry(self):
         os.environ["REX_CLIENT"] = "other"
@@ -304,6 +332,7 @@ class RexIntegration(unittest.TestCase):
                     "block:here",
                     "--json",
                 ],
+                CLIENT_LS,
                 [
                     "--autostart=false",
                     "do",
