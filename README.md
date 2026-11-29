@@ -45,26 +45,34 @@ and [eza](https://github.com/eza-community/eza) are used when present.
 [murmur](https://github.com/mu-crew/murmur) (agents view, jumps to agents on
 other hosts) and [Rex](https://www.superlogical.com/rex) are optional.
 
-With npm, the `muster` command goes on PATH (for Rex panes and scripts too).
-npm does not bind any keys:
+With npm, the `muster` command goes on PATH (for Rex panes and scripts too),
+and `npm update -g @mu-crew/muster` is the only update step:
 
 ```sh
 npm install -g @mu-crew/muster
 ```
 
-With [TPM](https://github.com/tmux-plugins/tpm), which only binds the keys in
-tmux or vtmux (it does not put `muster` on PATH):
+In tmux or vtmux, bind the keys from that same install by adding this to
+`~/.tmux.conf` (after any `@muster_key_*` options):
+
+```tmux
+run-shell "muster bind"
+```
+
+Or, instead of `muster bind`, use [TPM](https://github.com/tmux-plugins/tpm).
+It binds the keys from its own checkout, not from the npm install, so then
+two copies of muster exist; prefer `muster bind` if you installed with npm:
 
 ```tmux
 set -g @plugin 'mu-crew/muster'
 ```
 
-Without TPM, clone the repo and add
+Without npm or TPM, clone the repo and add
 `run-shell ~/path/to/muster/muster.tmux` to `~/.tmux.conf`.
 
 Releases are git tags and npm versions. Pin one with
-`npm install -g @mu-crew/muster@X.Y.Z` and
-`set -g @plugin 'mu-crew/muster#vX.Y.Z'`.
+`npm install -g @mu-crew/muster@X.Y.Z` (or `set -g @plugin
+'mu-crew/muster#vX.Y.Z'` with TPM).
 
 ## Upgrading from tsesh
 
@@ -72,9 +80,9 @@ muster is tsesh, renamed in 3.0.0 (the repo was `tmux-session-picker`):
 
 - the binary is `muster` (was `tsesh`), the entry point `muster.tmux`, and the
   npm package `@mu-crew/muster`
-- TPM: replace `set -g @plugin 'mu-crew/tmux-session-picker'` with
-  `set -g @plugin 'mu-crew/muster'`, and point any binding that ran `tsesh`
-  at `muster`
+- tmux: replace `set -g @plugin 'mu-crew/tmux-session-picker'` with
+  `run-shell "muster bind"` (or, with TPM, `set -g @plugin 'mu-crew/muster'`),
+  and point any binding that ran `tsesh` at `muster`
 - environment variables `TSESH_*` are `MUSTER_*`
 - tmux options `@tsesh_key_*` are `@muster_key_*`
 - the state directory is `$XDG_STATE_HOME/muster` (cached views are rebuilt)

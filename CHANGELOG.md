@@ -5,6 +5,12 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-11-29
+
+### Added
+
+- **`muster bind`** binds the tmux keys (`prefix s` / `a` / `g` / `T`) from the install it runs in, so an npm install needs no TPM: put `run-shell "muster bind"` in `~/.tmux.conf`. The keys call that install's muster, so `npm update -g @mu-crew/muster` updates them. The TPM plugin still works, with its own copy.
+
 ## [3.0.0] - 2026-11-29
 
 ### Changed (breaking)

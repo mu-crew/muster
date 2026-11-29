@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# TPM entry point. Binds under the prefix; override a key before TPM runs:
+# TPM entry point, also run by `muster bind` (run-shell "muster bind" in
+# tmux.conf, for an npm install). Binds under the prefix; override a key
+# before it runs:
 #   set -g @muster_key_pick s     # picker popup
 #   set -g @muster_key_agents a   # picker popup, agents view
 #   set -g @muster_key_last g     # last session

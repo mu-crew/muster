@@ -216,7 +216,9 @@ class ResponsiveLayout(unittest.TestCase):
                 layout = at_width(self, columns)
                 for entry in long_rows():
                     text = ANSI.sub("", entry.visible_text())
-                    self.assertLessEqual(muster.cell_width(text), layout.row_width, text)
+                    self.assertLessEqual(
+                        muster.cell_width(text), layout.row_width, text
+                    )
 
     def test_columns_present_by_width(self):
         expect = {  # columns -> (counts, path, preview)
@@ -332,7 +334,9 @@ class ResponsiveLayout(unittest.TestCase):
                 rows, _, _ = muster.agent_view_entries(panes, crew=False)
                 for row in rows:
                     text = ANSI.sub("", row.visible_text())
-                    self.assertLessEqual(muster.cell_width(text), layout.row_width, text)
+                    self.assertLessEqual(
+                        muster.cell_width(text), layout.row_width, text
+                    )
                 header = ANSI.sub(
                     "",
                     muster.header_text(
@@ -385,6 +389,35 @@ class Version(unittest.TestCase):
             muster.main(["--version"])
         self.assertEqual(ctx.exception.code, 0)
         self.assertEqual(out.getvalue().strip(), f"muster {muster.VERSION}")
+
+    def test_bind_runs_the_tmux_script_next_to_this_install(self):
+        done = subprocess.CompletedProcess([], 0)
+        with unittest.mock.patch.object(
+            muster.subprocess, "run", return_value=done
+        ) as run:
+            self.assertEqual(muster.main(["bind"]), 0)
+        run.assert_called_once()
+        self.assertEqual(
+            run.call_args.args[0],
+            ["bash", str((MUSTER.parent.parent / "muster.tmux").resolve())],
+        )
+
+    def test_bind_passes_the_scripts_exit_status_on(self):
+        failed = subprocess.CompletedProcess([], 3)
+        with unittest.mock.patch.object(muster.subprocess, "run", return_value=failed):
+            self.assertEqual(muster.main(["bind"]), 3)
+
+    def test_bind_without_the_script_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "bin" / "muster"
+            fake.parent.mkdir()
+            err = io.StringIO()
+            with (
+                unittest.mock.patch.object(muster, "__file__", str(fake)),
+                contextlib.redirect_stderr(err),
+            ):
+                self.assertEqual(muster.main(["bind"]), 1)
+        self.assertIn("muster.tmux not found", err.getvalue())
 
     def test_changelog_has_the_current_version_or_unreleased(self):
         log = (MUSTER.parent.parent / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -907,7 +940,9 @@ class LiveTmux(unittest.TestCase):
             busy, quiet = self.session_id("busy"), self.session_id("quiet")
         muster.main(["kill", "--kind=tmux", f"--session-id={busy}", "--client", client])
         self.assertIn("busy", self.sessions())
-        muster.main(["kill", "--kind=tmux", f"--session-id={quiet}", "--client", client])
+        muster.main(
+            ["kill", "--kind=tmux", f"--session-id={quiet}", "--client", client]
+        )
         self.assertNotIn("quiet", self.sessions())
         shown = subprocess.run(
             ["tmux", "-L", self.socket, "show-messages", "-t", client],
@@ -1679,11 +1714,15 @@ class ServerScope(unittest.TestCase):
     def test_second_session_joins_running_server(self):
         muster.TmuxBackend().create("first", "/", None)
         muster.TmuxBackend().create("second", "/", None)
-        self.assertEqual(list(muster.TmuxBackend().live_sessions()), ["first", "second"])
+        self.assertEqual(
+            list(muster.TmuxBackend().live_sessions()), ["first", "second"]
+        )
 
     def test_dollar_in_name_reaches_tmux_verbatim(self):
         muster.TmuxBackend().create("literal-${USER}", "/", None)
-        self.assertEqual(list(muster.TmuxBackend().live_sessions()), ["literal-${USER}"])
+        self.assertEqual(
+            list(muster.TmuxBackend().live_sessions()), ["literal-${USER}"]
+        )
 
 
 FAKE_MURMUR = """#!/usr/bin/env python3
@@ -2027,7 +2066,9 @@ class MurmurSnapshotValidation(FakeMurmur):
 
 class MurmurRows(FakeMurmur):
     def setUp(self):
-        cfg = config(sessions=(muster.SessionConfig(name="pinned", path="/tmp/pinned"),))
+        cfg = config(
+            sessions=(muster.SessionConfig(name="pinned", path="/tmp/pinned"),)
+        )
         for owner, attr, value in (
             (muster, "load_config", lambda: cfg),
             (muster, "zoxide_paths", list),

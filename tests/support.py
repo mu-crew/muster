@@ -49,7 +49,15 @@ tempfile.tempdir = RUN_DIR
 os.environ["TMUX_TMPDIR"] = RUN_DIR
 # Never the tmux or Rex server the suite happens to run in: a test that wants
 # $TMUX or Rex sets it to its own isolated server/stub.
-for _var in ("TMUX", "TMUX_PANE", "REX_BLOCK", "REX_SESSION", "REX_SERVER", "REX_CLIENT", "TERM_PROGRAM"):
+for _var in (
+    "TMUX",
+    "TMUX_PANE",
+    "REX_BLOCK",
+    "REX_SESSION",
+    "REX_SERVER",
+    "REX_CLIENT",
+    "TERM_PROGRAM",
+):
     os.environ.pop(_var, None)
 os.environ.setdefault("MUSTER_REX", "")
 # The picker gives murmur 1 s by default; a fake murmur under load needs more.

@@ -185,7 +185,9 @@ class AgentRows(Harness):
             ]
         )
         texts = self.texts(
-            self.muster("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
+            self.muster(
+                "list", "--mode", "agents", **self.in_tmux()
+            ).stdout.splitlines()
         )
         self.assertEqual(texts[0][1], G[S.blocked])
         self.assertIn("lab", texts[0])
@@ -205,7 +207,9 @@ class AgentRows(Harness):
             ]
         )
         texts = self.texts(
-            self.muster("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
+            self.muster(
+                "list", "--mode", "agents", **self.in_tmux()
+            ).stdout.splitlines()
         )
         self.assertIn("here", texts[0])
         self.assertIn("→ peer-a", texts[1])
@@ -236,12 +240,18 @@ class AgentRows(Harness):
             ]
         )
         agents = self.texts(
-            self.muster("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
+            self.muster(
+                "list", "--mode", "agents", **self.in_tmux()
+            ).stdout.splitlines()
         )
         self.assertIn("tmux", agents[0])
         self.assertIn("rex", agents[1])
-        all_rows = self.muster("list", "--mode", "all", **self.in_tmux()).stdout.splitlines()
-        agent_lines = [plain(r.split("\t")[0]) for r in all_rows if r.split("\t")[1] == "agent"]
+        all_rows = self.muster(
+            "list", "--mode", "all", **self.in_tmux()
+        ).stdout.splitlines()
+        agent_lines = [
+            plain(r.split("\t")[0]) for r in all_rows if r.split("\t")[1] == "agent"
+        ]
         self.assertIn("tmux", agent_lines[0])
         self.assertIn("rex", agent_lines[1])
 

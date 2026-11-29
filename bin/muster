@@ -25,7 +25,7 @@ from shlex import quote as sh_quote
 from typing import TypeGuard
 
 # Bumped by hand at release time; see RELEASING.md.
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 
 class AgentState(enum.IntEnum):
@@ -350,7 +350,8 @@ CONFIG_PATH = Path(
     / "config.toml"
 )
 STATE_DIR = (
-    Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "muster"
+    Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+    / "muster"
 )
 LAST_FILE = STATE_DIR / "last"
 
@@ -977,7 +978,9 @@ def config_path() -> Path | None:
         return None
     for legacy in (PRE_RENAME_CONFIG_PATH, LEGACY_CONFIG_PATH):
         if legacy.exists():
-            print(f"muster: reading {legacy}; move it to {CONFIG_PATH}", file=sys.stderr)
+            print(
+                f"muster: reading {legacy}; move it to {CONFIG_PATH}", file=sys.stderr
+            )
             return legacy
     return None
 
@@ -3393,6 +3396,20 @@ def pause_for_error() -> None:
         time.sleep(2)
 
 
+def bind() -> int:
+    """Bind the tmux keys, as the TPM plugin does, from this install.
+
+    For an npm install, where there is no plugin to run: `run-shell "muster
+    bind"` in tmux.conf. The keys call the muster they were bound from, so
+    npm update changes what they run.
+    """
+    script = Path(__file__).resolve().parent.parent / "muster.tmux"
+    if not script.is_file():
+        print(f"bind: {script} not found", file=sys.stderr)
+        return 1
+    return subprocess.run(["bash", str(script)], check=False).returncode
+
+
 def main(argv: Iterable[str] | None = None) -> int:
     try:
         parser = argparse.ArgumentParser(
@@ -3406,7 +3423,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         sub = parser.add_subparsers(
             dest="cmd",
             required=True,
-            metavar="{pick-and-connect,picker,list,connect,last,kill}",
+            metavar="{pick-and-connect,picker,list,connect,last,kill,bind}",
         )
         views = "view: all (default), sessions, find or agents"
 
@@ -3473,6 +3490,14 @@ def main(argv: Iterable[str] | None = None) -> int:
             "--client", default="", help="tmux client the picker was opened from"
         )
 
+        sub.add_parser(
+            "bind",
+            help="bind the tmux keys (what the TPM plugin does), for npm installs",
+            description="Bind prefix s, a, g and T in the running tmux server."
+            ' Put run-shell "muster bind" in tmux.conf instead of the TPM'
+            " plugin. @muster_key_pick, _agents, _last and _root change the keys.",
+        )
+
         # fzf's transform bindings for the view keys and Enter; not for people.
         p_action = sub.add_parser("fzf-action")
         p_action.add_argument("view", choices=[*MODES, "current"])
@@ -3490,6 +3515,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         p_preview.add_argument("--session-id", default="")
 
         args = parser.parse_args(list(argv) if argv is not None else None)
+        if args.cmd == "bind":
+            return bind()
         pin_own_server()
         set_layout(terminal_columns())
 

@@ -83,7 +83,13 @@ class RexIntegration(unittest.TestCase):
         self.cfg.write_text("")
         self.saved = {
             k: os.environ.get(k)
-            for k in ("MUSTER_REX", "MUSTER_CONFIG", "TERM_PROGRAM", "REX_BLOCK", "TMUX")
+            for k in (
+                "MUSTER_REX",
+                "MUSTER_CONFIG",
+                "TERM_PROGRAM",
+                "REX_BLOCK",
+                "TMUX",
+            )
         }
         os.environ["MUSTER_REX"] = str(self.fake_rex)
         os.environ["MUSTER_CONFIG"] = str(self.cfg)
@@ -154,7 +160,9 @@ class RexIntegration(unittest.TestCase):
             {"TERM_PROGRAM": "rex", "REX_BLOCK": "block:1", "REX_SESSION": "session:s"}
         )
         self.assertEqual(kept["REX_SESSION"], "session:s")
-        self.assertNotIn("REX_SESSION", muster.murmur_jump_env({"REX_BLOCK": "block:1"}))
+        self.assertNotIn(
+            "REX_SESSION", muster.murmur_jump_env({"REX_BLOCK": "block:1"})
+        )
         self.assertNotIn(
             "REX_SESSION",
             muster.murmur_jump_env(

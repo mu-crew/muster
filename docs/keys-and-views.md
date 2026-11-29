@@ -9,7 +9,7 @@
 | `g` | Last session | `@muster_key_last` |
 | `T` | Session rooted at the current pane's directory | `@muster_key_root` |
 
-Set an option before TPM runs to move a key, or to `""` to leave it unbound.
+Set an option before TPM or `muster bind` runs to move a key, or to `""` to leave it unbound.
 Sourcing `muster.tmux` again after a change releases the key it bound before
 (unless you have rebound that key yourself).
 [mu-crew/dotfiles](https://github.com/mu-crew/dotfiles) sets these for you from
