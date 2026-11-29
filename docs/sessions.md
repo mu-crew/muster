@@ -15,38 +15,38 @@ pane's contents. Rex sessions get rows of their own (`■`), described in
 ## Session reuse by path and name collisions
 
 Picking a directory reuses the live session rooted at that directory, matched
-by its real path (tsesh starts sessions with `new-session -c <realpath>`) or by
-the path as given, which covers sessions an older tsesh started through a
+by its real path (muster starts sessions with `new-session -c <realpath>`) or by
+the path as given, which covers sessions an older muster started through a
 symlink. Two directories whose names sanitize alike (`a.b`, `a_b`) get
 separate sessions, the second suffixed `-2`. One limitation: if a symlink was
 retargeted after its session was created, connecting through that same symlink
 string reuses the old session. Connecting through the real path is exact.
 Directories with a newline or carriage return in the name are not offered in
-the scan, but `tsesh connect` handles them.
+the scan, but `muster connect` handles them.
 
 ## Kill and last
 
 `ctrl-x` in the picker kills the highlighted session (session rows only; it
-refuses the session you are in); `tsesh kill --kind=tmux --session-id='$N'`
-does the same from a shell. `prefix g` (`tsesh last`) switches to the last
-session, and says "tsesh: no previous session" in tmux when there is none.
+refuses the session you are in); `muster kill --kind=tmux --session-id='$N'`
+does the same from a shell. `prefix g` (`muster last`) switches to the last
+session, and says "muster: no previous session" in tmux when there is none.
 
 ## Server lifetime
 
-When tsesh starts the tmux server from inside a unit of the systemd user
+When muster starts the tmux server from inside a unit of the systemd user
 manager, it runs the server under `systemd-run --user --scope`. A shell in a
 `foot --server` window is the usual case. The server would otherwise stay in
 that unit's cgroup, and a stop or restart of the unit would kill every session.
 A login shell (ssh, a tty) sits in logind's own session scope, which tmux
-already outlives at logout, so tsesh starts plain `tmux` there. Moving that
+already outlives at logout, so muster starts plain `tmux` there. Moving that
 server under `user@.service` would end it about 10 s after the last logout
 unless lingering is on. macOS, containers and hosts without `systemd-run` also
 get plain `tmux`.
 
 With no server running, the picker starts one the same way (`start-server`)
 before it lists live sessions, so a tmux that restores saved sessions at server
-start shows them. When creating a session, tsesh checks again after starting
+start shows them. When creating a session, muster checks again after starting
 the server and switches to the session if it came back, instead of running
 `new-session`. A restored session therefore skips its configured `startup`
-and `split`: those run only when tsesh creates the session. Plain tmux has no
+and `split`: those run only when muster creates the session. Plain tmux has no
 snapshot: `start-server` exits at once and nothing changes.

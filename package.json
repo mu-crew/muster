@@ -1,0 +1,38 @@
+{
+  "name": "@mu-crew/muster",
+  "version": "3.0.0",
+  "description": "Pick a tmux or Rex session, pinned, live or from zoxide, or an agent on any machine murmur sees. Also a TPM plugin.",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "author": "Martin Trojer <martin.trojer@gmail.com>",
+  "homepage": "https://github.com/mu-crew/muster",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mu-crew/muster.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mu-crew/muster/issues"
+  },
+  "keywords": [
+    "tmux",
+    "rex",
+    "sessions",
+    "picker",
+    "agents",
+    "fzf"
+  ],
+  "bin": {
+    "muster": "bin/muster"
+  },
+  "files": [
+    "bin/muster",
+    "muster.tmux",
+    "docs",
+    "examples",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ]
+}

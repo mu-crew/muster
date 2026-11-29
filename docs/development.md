@@ -2,8 +2,8 @@
 
 ruff and ty are pinned in `pyproject.toml` and `uv.lock` (needs
 [uv](https://docs.astral.sh/uv/)). The tests run on uv's Python here; plain
-`python3 -m unittest discover -s tests` works too. tsesh itself needs none of
-this: `bin/tsesh` is a plain script with no dependencies.
+`python3 -m unittest discover -s tests` works too. muster itself needs none of
+this: `bin/muster` is a plain script with no dependencies.
 
 ## Gates
 
@@ -11,7 +11,7 @@ Fast, while working and before every commit (a few seconds; skips the tests
 that start a real tmux server or client, or fzf):
 
 ```sh
-uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check && TSESH_FAST=1 uv run --frozen python -m unittest discover -s tests
+uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen ty check && MUSTER_FAST=1 uv run --frozen python -m unittest discover -s tests
 ```
 
 Slow, the full suite with the live tmux and fzf tests, before a merge or a

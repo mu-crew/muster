@@ -17,20 +17,20 @@ vtmux >= 3.8-rc3 with `set -s vtmux-program-status on`.
 
 ## Agent state
 
-On vtmux >= 3.8-rc3 (`vtmux-program-status on`), tsesh reads the native
+On vtmux >= 3.8-rc3 (`vtmux-program-status on`), muster reads the native
 `#{session_program_state}` per session (and `#{window_program_state}` for the
 preview), in a single
 `list-sessions` call. vtmux rolls the OSC 7501 states of the session's panes
 up to the strongest: `blocked`, `error`, `working`, `done` or `idle`. Empty
 (plain tmux, or no pane reports) means no state. An idle session shows no
-state; tsesh only counts idle agents in the breakdown of a session row.
+state; muster only counts idle agents in the breakdown of a session row.
 `waiting` and `crashed` come from murmur's snapshot only.
 
 ## Richer view with a current murmur
 
-When the installed murmur supports it, tsesh also reads `murmur status --json
+When the installed murmur supports it, muster also reads `murmur status --json
 --cached` once per open. The read is cache-only, has a one second timeout, and
-runs while tsesh asks tmux. When a peer was last fetched over 20 seconds ago or
+runs while muster asks tmux. When a peer was last fetched over 20 seconds ago or
 is stale, a detached low-priority `murmur collect --quiet --floored` warms the
 cache for the next open. Then:
 
@@ -48,20 +48,20 @@ local session that holds its ssh attachment.
 
 ### Safety rules
 
-tsesh acts on a pane itself only when it has proven the agent's tmux server is
-the one it talks to (the `TSESH_TMUX_SOCKET_*` variables, else the socket in
-`$TMUX`, else the default, resolved once when tsesh starts); everything else
+muster acts on a pane itself only when it has proven the agent's tmux server is
+the one it talks to (the `MUSTER_TMUX_SOCKET_*` variables, else the socket in
+`$TMUX`, else the default, resolved once when muster starts); everything else
 goes through `murmur jump`. A failed jump stays on screen for a moment and
 shows as a tmux message.
 
-tsesh probes for this: `status --json --cached` must succeed, with well-formed
+muster probes for this: `status --json --cached` must succeed, with well-formed
 panes that carry `jump_target`. It never compares versions. A malformed
 snapshot is ignored as a whole. With no murmur, or an older one,
 everything works from `#{session_program_state}`.
 
 ## Agents view
 
-`prefix a`, `ctrl-g` in the picker, or `tsesh pick-and-connect --mode agents`
+`prefix a`, `ctrl-g` in the picker, or `muster pick-and-connect --mode agents`
 lists every agent murmur shows by default (human agents, plus crew agents that
 need a human), in murmur's order. `ctrl-g` again shows or hides the other crew
 (orchestrated) agents; the prompt starts with `crew` while they are shown, and
@@ -96,5 +96,5 @@ Open it through the `prefix a` binding (it passes `--client`), or pass
 
 ## Environment
 
-`TSESH_MURMUR` names the murmur to run (default `murmur` on `PATH`) and
-`TSESH_MURMUR_TIMEOUT` its time limit in seconds (default 1).
+`MUSTER_MURMUR` names the murmur to run (default `murmur` on `PATH`) and
+`MUSTER_MURMUR_TIMEOUT` its time limit in seconds (default 1).

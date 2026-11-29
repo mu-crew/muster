@@ -25,13 +25,13 @@ from shlex import quote as sh_quote
 from typing import TypeGuard
 
 # Bumped by hand at release time; see RELEASING.md.
-VERSION = "2.1.0"
+VERSION = "3.0.0"
 
 
 class AgentState(enum.IntEnum):
     """Agent states, ordered by urgency.
 
-    tsesh reads vtmux's native ``#{session_program_state}`` per session: the
+    muster reads vtmux's native ``#{session_program_state}`` per session: the
     OSC 7501 states blocked, error, working, done and idle, rolled up to the
     strongest across the session's panes. Empty (a plain tmux, or no pane
     reports) means no state; idle shows no state either. ``waiting`` and
@@ -59,7 +59,7 @@ class AgentState(enum.IntEnum):
 # crashed are not among them.
 OSC_7501_STATES = frozenset({"blocked", "error", "working", "done", "idle"})
 
-# THEME BEGIN: tsesh-state-glyphs
+# THEME BEGIN: muster-state-glyphs
 # Nerd Font glyphs, the same shapes murmur's dash uses per state.
 STATE_GLYPH: dict[AgentState, str] = {
     AgentState.crashed: "\uf057",  # fa-times-circle
@@ -70,7 +70,7 @@ STATE_GLYPH: dict[AgentState, str] = {
     AgentState.waiting: "\uf252",  # fa-hourglass-half
     AgentState.idle: "\uf186",  # fa-moon-o
 }
-# THEME END: tsesh-state-glyphs
+# THEME END: muster-state-glyphs
 
 ATTENTION_STATES = frozenset({AgentState.blocked, AgentState.error, AgentState.crashed})
 
@@ -93,13 +93,13 @@ def pinned_server(socket: str) -> Generator[None, None, None]:
 def tmux_socket_args() -> tuple[str, ...]:
     """``-S``/``-L`` args for an isolated server; empty for the default.
 
-    ``TSESH_TMUX_SOCKET_PATH`` and ``TSESH_TMUX_SOCKET_NAME`` exist for tests.
+    ``MUSTER_TMUX_SOCKET_PATH`` and ``MUSTER_TMUX_SOCKET_NAME`` exist for tests.
     """
     if PINNED_SOCKET:
         return ("-S", PINNED_SOCKET)
-    if path := os.environ.get("TSESH_TMUX_SOCKET_PATH"):
+    if path := os.environ.get("MUSTER_TMUX_SOCKET_PATH"):
         return ("-S", path)
-    if name := os.environ.get("TSESH_TMUX_SOCKET_NAME"):
+    if name := os.environ.get("MUSTER_TMUX_SOCKET_NAME"):
         return ("-L", name)
     return ()
 
@@ -344,13 +344,13 @@ def set_layout(columns: int) -> None:
 
 DEFAULT_SPLIT = ""
 CONFIG_PATH = Path(
-    os.environ.get("TSESH_CONFIG")
+    os.environ.get("MUSTER_CONFIG")
     or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    / "tsesh"
+    / "muster"
     / "config.toml"
 )
 STATE_DIR = (
-    Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "tsesh"
+    Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "muster"
 )
 LAST_FILE = STATE_DIR / "last"
 
@@ -365,7 +365,7 @@ KIND_ICON = {
     "agent": "◈",
 }
 
-# THEME BEGIN: tsesh-palette
+# THEME BEGIN: muster-palette
 CATPPUCCIN = {
     "red": "#f38ba8",
     "maroon": "#eba0ac",
@@ -380,7 +380,7 @@ CATPPUCCIN = {
     "surface0": "#313244",
     "base": "#1e1e2e",
 }
-# THEME END: tsesh-palette
+# THEME END: muster-palette
 
 # (foreground, bold) per row state. Working and waiting keep the kind colour.
 STATE_STYLE: dict[AgentState | None, tuple[str, bool]] = {
@@ -449,7 +449,7 @@ FZF_ROW_FIELDS: tuple[str, ...] = (
     "host",  # agent rows: murmur host name
     "pane",  # agent rows: tmux pane id
     "jump_target",  # agent rows: murmur's opaque token for `murmur jump`
-    "here",  # agent rows: "1" when the pane is on the tmux server tsesh talks to
+    "here",  # agent rows: "1" when the pane is on the tmux server muster talks to
     "socket",  # agent rows: the socket that proof was made against
     "session_id",  # live session rows: tmux's $N id, the only exact kill target
 )
@@ -955,7 +955,10 @@ def require_str_list(value: object, key: str, path: Path) -> list[str]:
     return items
 
 
+# Configs from earlier names, read with a warning until moved: tms (pre-2.0)
+# and tsesh (pre-3.0, the name before muster).
 LEGACY_CONFIG_PATH = Path.home() / ".config" / "tmux" / "tms.toml"
+PRE_RENAME_CONFIG_PATH = Path.home() / ".config" / "tsesh" / "config.toml"
 DEFAULT_BLACKLIST = (".cache", ".config", ".local", "Library", "tmp")
 DEFAULT_NOISY = ("node_modules", "target", "dist", "build", ".git")
 
@@ -970,12 +973,12 @@ def config_path() -> Path | None:
     """The config to read: ours, the pre-rename one with a warning, or none."""
     if CONFIG_PATH.exists():
         return CONFIG_PATH
-    if LEGACY_CONFIG_PATH.exists() and "TSESH_CONFIG" not in os.environ:
-        print(
-            f"tsesh: reading {LEGACY_CONFIG_PATH}; move it to {CONFIG_PATH}",
-            file=sys.stderr,
-        )
-        return LEGACY_CONFIG_PATH
+    if "MUSTER_CONFIG" in os.environ:
+        return None
+    for legacy in (PRE_RENAME_CONFIG_PATH, LEGACY_CONFIG_PATH):
+        if legacy.exists():
+            print(f"muster: reading {legacy}; move it to {CONFIG_PATH}", file=sys.stderr)
+            return legacy
     return None
 
 
@@ -1110,11 +1113,11 @@ def build_path_entries(
 
 
 def murmur_command() -> str | None:
-    return shutil.which(os.environ.get("TSESH_MURMUR", "murmur"))
+    return shutil.which(os.environ.get("MUSTER_MURMUR", "murmur"))
 
 
 def rex_command() -> str | None:
-    cmd = os.environ.get("TSESH_REX", "rex")
+    cmd = os.environ.get("MUSTER_REX", "rex")
     return shutil.which(cmd) if cmd else None
 
 
@@ -1424,7 +1427,7 @@ def rex_session_preview(session_id: str) -> bool:
 
 
 # Compatibility with murmur releases that predate its Rex fixes. Delete both
-# once tsesh can require a murmur whose `jump` handles Rex itself.
+# once muster can require a murmur whose `jump` handles Rex itself.
 
 
 def murmur_jump_env(env: Mapping[str, str] = os.environ) -> dict[str, str]:
@@ -1512,11 +1515,11 @@ def _is_state(value: object) -> bool:
     return isinstance(value, str) and value in RENDER_STATES
 
 
-# Every pane field tsesh consumes, with its type check. One bad pane rejects
+# Every pane field muster consumes, with its type check. One bad pane rejects
 # the whole snapshot: half-trusting a malformed document is worse than the
 # plain #{session_program_state} view. A tmux pane id must be %N: it reaches
 # tmux as a target, where "notes" or "%1; ..." would mean something else. A Rex
-# pane ("block:...") is never on tsesh's server, so only `murmur jump` uses it.
+# pane ("block:...") is never on muster's server, so only `murmur jump` uses it.
 PANE_FIELDS = {
     "pane": lambda v: _is_str(v) and bool(v),
     "local": _is_bool,
@@ -1601,7 +1604,7 @@ def _start_status(exe: str) -> subprocess.Popen[str]:
 
 
 def prefetch_murmur(mode: str) -> None:
-    """Start murmur's snapshot read now, so node starts up while tsesh asks
+    """Start murmur's snapshot read now, so node starts up while muster asks
     tmux; murmur_snapshot collects the answer. A no-op for a view without
     murmur, without murmur installed, or with a read already started."""
     global _PENDING_STATUS
@@ -1644,7 +1647,7 @@ def murmur_snapshot() -> tuple[Snapshot | None, str]:
     One cache-only read (``status --json --cached``: it never reaches a peer),
     under a short timeout; started by prefetch_murmur when a caller could.
     Capability is probed by the call itself: it must succeed and the panes
-    must carry the derived fields tsesh consumes (``render_state``,
+    must carry the derived fields muster consumes (``render_state``,
     ``jump_target``; murmur publishes ``jump_target`` from the release that
     added ``murmur jump``). Version numbers are never compared. On success,
     when some peer is due a fetch, a detached low-priority ``collect`` warms
@@ -1655,7 +1658,7 @@ def murmur_snapshot() -> tuple[Snapshot | None, str]:
     pending, _PENDING_STATUS = _PENDING_STATUS, None
     if exe is None:
         return None, NO_MURMUR
-    timeout = float(os.environ.get("TSESH_MURMUR_TIMEOUT", "1"))
+    timeout = float(os.environ.get("MUSTER_MURMUR_TIMEOUT", "1"))
     try:
         proc = pending[0] if pending and pending[1] == exe else _start_status(exe)
         try:
@@ -1717,7 +1720,7 @@ START_SOCKET: str | None = None
 
 
 def pin_own_server() -> None:
-    """Resolve tsesh's server once, before murmur is read, and talk to it.
+    """Resolve muster's server once, before murmur is read, and talk to it.
 
     Every later proof compares against this one physical path, and every tmux
     call names it with -S, so an alias (-L name, $TMUX, a symlink) retargeted
@@ -1732,20 +1735,20 @@ def pin_own_server() -> None:
 
 
 def own_socket() -> str | None:
-    """The socket tsesh's own tmux calls reach, or None when unknown."""
+    """The socket muster's own tmux calls reach, or None when unknown."""
     return START_SOCKET or resolve_own_socket()
 
 
 def resolve_own_socket() -> str | None:
-    """The physical socket tsesh's tmux calls would reach now.
+    """The physical socket muster's tmux calls would reach now.
 
-    Same precedence as the calls themselves: the TSESH_TMUX_SOCKET_* test
+    Same precedence as the calls themselves: the MUSTER_TMUX_SOCKET_* test
     overrides, then the socket in $TMUX (a bare tmux follows it), then the
     default socket.
     """
-    if path := os.environ.get("TSESH_TMUX_SOCKET_PATH"):
+    if path := os.environ.get("MUSTER_TMUX_SOCKET_PATH"):
         return os.path.realpath(path)
-    if name := os.environ.get("TSESH_TMUX_SOCKET_NAME"):
+    if name := os.environ.get("MUSTER_TMUX_SOCKET_NAME"):
         return named_socket(name)
     if ambient := os.environ.get("TMUX"):
         return os.path.realpath(ambient.split(",")[0])
@@ -1767,7 +1770,7 @@ def server_socket(server: object) -> str | None:
 
 
 def is_own_server(server: object) -> bool:
-    """True only when SERVER provably is the server tsesh talks to."""
+    """True only when SERVER provably is the server muster talks to."""
     own, other = own_socket(), server_socket(server)
     return own is not None and own == other
 
@@ -1792,10 +1795,10 @@ ATTENTION_ROW_STATES = {"crashed", "error", "blocked", "done"}
 
 
 def murmur_saw_own_server() -> bool:
-    """Whether murmur's ambient tmux is the server tsesh queries.
+    """Whether murmur's ambient tmux is the server muster queries.
 
     murmur computes ``attached_pane`` with a bare tmux, which follows $TMUX (or
-    the default socket); the TSESH_TMUX_SOCKET_* overrides apply to tsesh only.
+    the default socket); the MUSTER_TMUX_SOCKET_* overrides apply to muster only.
     A pane id seen behind an override is not evidence of the pane murmur meant.
     """
     if ambient := os.environ.get("TMUX"):
@@ -1806,10 +1809,10 @@ def murmur_saw_own_server() -> bool:
 
 
 def attached_session(pane_id: str) -> str | None:
-    """The session of a local pane on tsesh's own server, or None.
+    """The session of a local pane on muster's own server, or None.
 
     murmur reports a remote agent's ``attached_pane``: a pane here that holds
-    the ssh session to it. murmur read it with the same ambient tmux tsesh
+    the ssh session to it. murmur read it with the same ambient tmux muster
     uses, so it counts only if this server really has that pane.
     """
     result = tmux_bytes("display-message", "-p", "-t", pane_id, "#{session_name}")
@@ -1819,9 +1822,9 @@ def attached_session(pane_id: str) -> str | None:
 
 
 def inside_own_server() -> bool:
-    """Whether the invoking client is on the server tsesh's tmux calls reach.
+    """Whether the invoking client is on the server muster's tmux calls reach.
 
-    Only then may tsesh move the client itself; outside tmux, or from a client
+    Only then may muster move the client itself; outside tmux, or from a client
     of another server, an agent is murmur's to reach.
     """
     ambient = os.environ.get("TMUX")
@@ -1834,10 +1837,10 @@ def current_location() -> tuple[str, str]:
     or, on a cached open, found after fzf started and left in the picker's
     directory (see build_fresh).
     """
-    if "TSESH_CURRENT_PANE" in os.environ:
+    if "MUSTER_CURRENT_PANE" in os.environ:
         return (
-            os.environ.get("TSESH_CURRENT_PANE", ""),
-            os.environ.get("TSESH_CURRENT_SESSION", ""),
+            os.environ.get("MUSTER_CURRENT_PANE", ""),
+            os.environ.get("MUSTER_CURRENT_SESSION", ""),
         )
     if directory := picker_dir():
         with contextlib.suppress(OSError):
@@ -1879,7 +1882,7 @@ def agent_entries(
     """Attention rows for the all view, and per-session state counts.
 
     panes[] already arrives most-urgent first; it is not re-sorted. Only panes
-    on the tmux server tsesh talks to count toward a live session's row.
+    on the tmux server muster talks to count toward a live session's row.
     """
     counts: dict[str, dict[AgentState, int]] = {}
     rows: list[Entry] = []
@@ -2222,7 +2225,7 @@ def tmux_session_preview(name: str) -> bool:
     window list fails for a missing session and stops the chain before the
     marker.
     """
-    marker = f"tsesh-{os.urandom(8).hex()}"
+    marker = f"muster-{os.urandom(8).hex()}"
     result = tmux_cmd(
         "list-windows",
         "-t",
@@ -2368,7 +2371,7 @@ def kill_bind() -> str:
 
 # Set for fzf's children: where `list` leaves the header and prompt of the view
 # it printed, for the `load` binding to pick up.
-PICKER_DIR_ENV = "TSESH_PICKER_DIR"
+PICKER_DIR_ENV = "MUSTER_PICKER_DIR"
 
 
 def write_view_files(directory: str, view: View) -> None:
@@ -2392,7 +2395,7 @@ def write_atomic(path: Path, text: str) -> None:
 #             when pick-and-connect found it only after fzf started
 # fzf keeps the cursor's index, not its row, across a reload (and --track
 # would drop keys while one runs), so an Enter on a cached row is looked up
-# again in the fresh build before tsesh acts on it.
+# again in the fresh build before muster acts on it.
 
 
 @dataclass(frozen=True)
@@ -2404,7 +2407,7 @@ class CachedView:
 
 
 def view_cache_path(mode: str) -> Path:
-    """The cache for opening MODE: one per tsesh version, tmux server and list
+    """The cache for opening MODE: one per muster version, tmux server and list
     width, since rows are laid out for one width and proven for one server."""
     key = json.dumps([VERSION, mode, own_socket() or "", LAYOUT.columns])
     digest = hashlib.sha256(key.encode()).hexdigest()[:16]
@@ -2496,8 +2499,8 @@ def build_fresh(
     prefetch_murmur(mode)
     if client is not None:
         _, pane, session = resolve_invoker(client)
-        os.environ["TSESH_CURRENT_PANE"] = pane
-        os.environ["TSESH_CURRENT_SESSION"] = session
+        os.environ["MUSTER_CURRENT_PANE"] = pane
+        os.environ["MUSTER_CURRENT_SESSION"] = session
         with contextlib.suppress(OSError):
             write_atomic(directory / "invoker", f"{pane}\t{session}")
     live: Mapping[str, AgentState | None] | None = None
@@ -2694,7 +2697,7 @@ def run_fzf(
     if cached is None:
         # Only all -> sessions is an automatic switch below: both read murmur.
         prefetch_murmur(mode)
-    with tempfile.TemporaryDirectory(prefix="tsesh-") as state_dir:
+    with tempfile.TemporaryDirectory(prefix="muster-") as state_dir:
         directory = Path(state_dir)
         env = {**fzf_env(), PICKER_DIR_ENV: state_dir}
         if cached is not None:
@@ -2793,8 +2796,8 @@ def pick_and_connect(mode: str = "all", query: str = "", client: str = "") -> in
     else:
         INVOKING_CLIENT, pane, session = resolve_invoker(client)
         # Read by every build of the picker's rows, reloads included.
-        os.environ["TSESH_CURRENT_PANE"] = pane
-        os.environ["TSESH_CURRENT_SESSION"] = session
+        os.environ["MUSTER_CURRENT_PANE"] = pane
+        os.environ["MUSTER_CURRENT_SESSION"] = session
     proc, fresh = run_fzf(
         mode,
         query,
@@ -2842,7 +2845,7 @@ def pick_and_connect(mode: str = "all", query: str = "", client: str = "") -> in
 
 def proven_here(here: str, socket: str) -> bool:
     """A row's server proof still holds: the socket it was made against is
-    still the one tsesh's own calls reach."""
+    still the one muster's own calls reach."""
     return bool(here and socket and own_socket() == socket)
 
 
@@ -3166,7 +3169,7 @@ def live_session_for_path(path: str) -> LiveSession | None:
     tmux does the comparison (``list-sessions -f``) and we read only session
     ids: a path may hold any byte, including our own record separators, so it
     is never parsed out of tmux output. Two spellings match: the realpath
-    (what tsesh creates sessions with) and the path as given (what older tsesh
+    (what muster creates sessions with) and the path as given (what older muster
     stored, possibly through a symlink).
 
     Accepted limitation: a symlink retargeted after its session was created
@@ -3280,7 +3283,7 @@ def kill(kind: str, session_id: str, client: str = "", jump_target: str = "") ->
                     client,
                     "-d",
                     "5000",
-                    f"tsesh: not killing the current session ({names[session_id]})",
+                    f"muster: not killing the current session ({names[session_id]})",
                     check=False,
                 )
                 return 0
@@ -3289,7 +3292,7 @@ def kill(kind: str, session_id: str, client: str = "", jump_target: str = "") ->
 
 
 def last() -> int:
-    # `tsesh last` is typically bound to a hotkey (prefix-L). When the
+    # `muster last` is typically bound to a hotkey (prefix-L). When the
     # last-known session has been killed, the right behavior is a silent
     # no-op — not respawning a configured session from scratch (which is
     # what `connect()` would do for a configured name) and not erroring
@@ -3308,7 +3311,7 @@ def last() -> int:
             backend().switch(name)
             return 0
     if os.environ.get("TMUX"):
-        tmux_cmd("display-message", "tsesh: no previous session", check=False)
+        tmux_cmd("display-message", "muster: no previous session", check=False)
     return 0
 
 
@@ -3329,7 +3332,7 @@ def resolve_invoker(given: str = "") -> tuple[str | None, str, str]:
     """(client, pane id, session name) of whoever opened the picker, with one
     ``display-message`` before fzf starts. The client is the one the key
     binding named, else (in tmux) the one tmux reports now. The pane and
-    session are read only from a client of tsesh's own server; in a popup
+    session are read only from a client of muster's own server; in a popup
     $TMUX_PANE is unset, so they come from the client itself."""
     client = given if valid_client_name(given) else None
     inside = inside_own_server()
@@ -3343,7 +3346,7 @@ def resolve_invoker(given: str = "") -> tuple[str | None, str, str]:
         fields = [client]
     else:
         # In a pane (not a popup) $TMUX_PANE is where the picker runs. Asked
-        # of the server the client is on; inside, that is tsesh's own.
+        # of the server the client is on; inside, that is muster's own.
         own_pane = os.environ.get("TMUX_PANE", "")
         target = ["-t", own_pane] if inside and _is_pane_id(own_pane) else []
         result = client_tmux(
@@ -3363,7 +3366,7 @@ def resolve_invoker(given: str = "") -> tuple[str | None, str, str]:
 def client_tmux(*args: str) -> subprocess.CompletedProcess[bytes]:
     """tmux on the server the invoking client is on: the socket in $TMUX.
 
-    Never the TSESH_TMUX_SOCKET_* override or a pinned socket: a client name
+    Never the MUSTER_TMUX_SOCKET_* override or a pinned socket: a client name
     only means something on its own server.
     """
     socket = os.environ.get("TMUX", "").split(",")[0]
@@ -3393,11 +3396,11 @@ def pause_for_error() -> None:
 def main(argv: Iterable[str] | None = None) -> int:
     try:
         parser = argparse.ArgumentParser(
-            prog="tsesh",
+            prog="muster",
             description="tmux session picker: pinned and live sessions, zoxide,"
             " a directory scan and, with murmur, coding agents.",
         )
-        parser.add_argument("--version", action="version", version=f"tsesh {VERSION}")
+        parser.add_argument("--version", action="version", version=f"muster {VERSION}")
         # fzf-action, fzf-enter and preview serve the picker's own bindings;
         # they work but are left out of the list.
         sub = parser.add_subparsers(
@@ -3419,7 +3422,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "--client",
             default="",
             help="tmux client the picker was opened from; messages and the"
-            " switch go to it (the tsesh.tmux keys pass it)",
+            " switch go to it (the muster.tmux keys pass it)",
         )
 
         p_pick = sub.add_parser(

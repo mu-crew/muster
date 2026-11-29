@@ -1,4 +1,4 @@
-# ~/.config/tsesh/config.toml -- every key is optional.
+# ~/.config/muster/config.toml -- every key is optional.
 
 # Directories to scan in find mode (^f), relative to $HOME.
 find_max_depth = 2

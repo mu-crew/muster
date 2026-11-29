@@ -1,7 +1,7 @@
-# Development tooling only. tsesh is a single zero-dependency script
-# (bin/tsesh) that users run as is; nothing here is installed.
+# Development tooling only. muster is a single zero-dependency script
+# (bin/muster) that users run as is; nothing here is installed.
 [project]
-name = "tsesh"
+name = "muster"
 version = "0.0.0"  # unused: releases are git tags, see RELEASING.md
 requires-python = ">=3.11"  # the script's floor (tomllib)
 
@@ -13,9 +13,9 @@ dev = ["ruff==0.17.5", "ty==0.0.107"]
 
 [tool.ty.environment]
 python-version = "3.11"
-# tests import each other (test_tsesh) the way `unittest discover -s tests` does.
+# tests import each other (test_muster) the way `unittest discover -s tests` does.
 root = ["tests"]
 
 [tool.ty.src]
-# bin/tsesh has no .py suffix, so it is named explicitly.
-include = ["bin/tsesh", "tests"]
+# bin/muster has no .py suffix, so it is named explicitly.
+include = ["bin/muster", "tests"]

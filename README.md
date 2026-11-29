@@ -1,8 +1,8 @@
-# tmux-session-picker
+# muster
 
-`tsesh` is a session picker for tmux and [Rex](https://www.superlogical.com/rex).
+`muster` is a session picker for tmux and [Rex](https://www.superlogical.com/rex).
 One fzf popup lists pinned sessions, live tmux and Rex sessions, zoxide
-directories and a directory scan. Pick a row and tsesh switches to that
+directories and a directory scan. Pick a row and muster switches to that
 session, creating it in the directory first if needed. With
 [murmur](https://github.com/mu-crew/murmur), the same popup also lists coding
 agents and jumps to them.
@@ -41,25 +41,31 @@ sees no local panes there; murmur 2.x (branch `release/2.x`) is the clean out.
 Needs tmux 3.2+, Python 3.11+ and [fzf](https://github.com/junegunn/fzf) 0.46+.
 [zoxide](https://github.com/ajeetdsouza/zoxide), [fd](https://github.com/sharkdp/fd)
 and [eza](https://github.com/eza-community/eza) are used when present.
-With [TPM](https://github.com/tmux-plugins/tpm):
+With npm, the `muster` command goes on PATH (for Rex panes and scripts too):
+
+```sh
+npm install -g @mu-crew/muster
+```
+
+With [TPM](https://github.com/tmux-plugins/tpm), which binds the keys:
 
 ```tmux
-set -g @plugin 'mu-crew/tmux-session-picker'
+set -g @plugin 'mu-crew/muster'
 ```
 
 Without TPM, clone the repo and add
-`run-shell ~/path/to/tmux-session-picker/tsesh.tmux` to `~/.tmux.conf`.
+`run-shell ~/path/to/muster/muster.tmux` to `~/.tmux.conf`.
 Releases are git tags; pin one with
-`set -g @plugin 'mu-crew/tmux-session-picker#vX.Y.Z'`.
+`set -g @plugin 'mu-crew/muster#vX.Y.Z'`.
 
 ## Keys
 
 | Key | Does |
 | --- | --- |
-| `prefix s` | Picker popup (`@tsesh_key_pick`) |
-| `prefix a` | Picker popup, agents view (`@tsesh_key_agents`) |
-| `prefix g` | Last session (`@tsesh_key_last`) |
-| `prefix T` | Session rooted at the current pane's directory (`@tsesh_key_root`) |
+| `prefix s` | Picker popup (`@muster_key_pick`) |
+| `prefix a` | Picker popup, agents view (`@muster_key_agents`) |
+| `prefix g` | Last session (`@muster_key_last`) |
+| `prefix T` | Session rooted at the current pane's directory (`@muster_key_root`) |
 | `ctrl-a` / `ctrl-s` / `ctrl-f` | All / sessions / find view |
 | `ctrl-g` | Agents view; again: show or hide crew agents |
 | `ctrl-x` | Kill the highlighted tmux or Rex session (not the tmux session you are in); on an agent, dismiss its crash |
@@ -72,7 +78,7 @@ Set an option to move a key, or to `""` to unbind it.
 
 ## Rex
 
-Run `tsesh pick-and-connect` in a Rex pane, or bind it in a floating layer:
+Run `muster pick-and-connect` in a Rex pane, or bind it in a floating layer:
 [mu-crew/dotfiles](https://github.com/mu-crew/dotfiles) does that with
 `cmd+b s` (picker) and `cmd+b a` or `cmd+j` (agents), matching `prefix s` and
 `prefix a`. Rex sessions are listed only when a Rex.app is connected to this
@@ -90,7 +96,7 @@ machine's Rex server, since nothing else can show one. Details are in
 - [docs/sessions.md](docs/sessions.md): session rows, reuse by path, name
   collisions, kill, last, server lifetime
 - [docs/rex.md](docs/rex.md): Rex session rows, what Enter does from tmux and
-  from Rex, agents, opening tsesh in Rex
+  from Rex, agents, opening muster in Rex
 - [docs/development.md](docs/development.md): gates, uv pins, tests, releasing
 - [CHANGELOG.md](CHANGELOG.md) and [RELEASING.md](RELEASING.md)
 

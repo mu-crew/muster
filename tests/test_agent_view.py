@@ -1,4 +1,4 @@
-"""The agents view, driven through bin/tsesh with a fake murmur, a PATH fzf
+"""The agents view, driven through bin/muster with a fake murmur, a PATH fzf
 shim and isolated tmux servers. Never the user's tmux server or murmur."""
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ import unittest
 from pathlib import Path
 
 import support
-from test_tsesh import FAKE_MURMUR, TSESH, agent_pane, tsesh
+from test_muster import FAKE_MURMUR, MUSTER, agent_pane, muster
 
-ROOT = TSESH.parent.parent
+ROOT = MUSTER.parent.parent
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-G = tsesh.STATE_GLYPH
-S = tsesh.AgentState
+G = muster.STATE_GLYPH
+S = muster.AgentState
 
 
 def plain(text: str) -> str:
@@ -53,20 +53,20 @@ class Harness(unittest.TestCase):
         base = {
             k: v
             for k, v in os.environ.items()
-            if not k.startswith(("TMUX", "TSESH_", "FZF_", "FAKE_MURMUR"))
+            if not k.startswith(("TMUX", "MUSTER_", "FZF_", "FAKE_MURMUR"))
         }
         self.env = {
             **base,
             "PATH": f"{bindir}:{os.environ['PATH']}",
-            "TSESH_CONFIG": str(self.tmp / "no-config.toml"),
+            "MUSTER_CONFIG": str(self.tmp / "no-config.toml"),
             "XDG_STATE_HOME": str(self.tmp / "state"),
             "_ZO_DATA_DIR": str(self.tmp / "zoxide"),
-            "TSESH_MURMUR": str(self.murmur),
-            "TSESH_REX": "",
+            "MUSTER_MURMUR": str(self.murmur),
+            "MUSTER_REX": "",
             "FAKE_MURMUR_LOG": str(self.tmp / "murmur.log"),
             "FAKE_MURMUR_JSON": str(self.tmp / "status.json"),
             "FZF_SHIM_LOG": str(self.tmp / "fzf.log"),
-            "TSESH_MURMUR_TIMEOUT": os.environ["TSESH_MURMUR_TIMEOUT"],
+            "MUSTER_MURMUR_TIMEOUT": os.environ["MUSTER_MURMUR_TIMEOUT"],
         }
         self.snapshot([])
 
@@ -87,7 +87,7 @@ class Harness(unittest.TestCase):
         server = {"kind": "path", "value": str(self.sock)}
         return agent_pane(pane=self.pane, server=server, **over)
 
-    def tsesh(self, *args, keys="", pick="", **env):
+    def muster(self, *args, keys="", pick="", **env):
         for path in ("FZF_SHIM_LOG", "FAKE_MURMUR_LOG"):
             Path(self.env[path]).write_text("")
         full = {**self.env, "FZF_SHIM_KEYS": keys, "FZF_SHIM_PICK": pick}
@@ -96,7 +96,7 @@ class Harness(unittest.TestCase):
             if v is None:
                 full.pop(k, None)
         return subprocess.run(
-            [str(TSESH), *args],
+            [str(MUSTER), *args],
             env=full,
             capture_output=True,
             text=True,
@@ -154,14 +154,14 @@ class AgentRows(Harness):
                 self.own(label="last", render_state="done"),
             ]
         )
-        out = self.tsesh("list", "--mode", "agents", **self.in_tmux())
+        out = self.muster("list", "--mode", "agents", **self.in_tmux())
         self.assertEqual(out.returncode, 0, out.stderr)
         rows = out.stdout.splitlines()
         self.assertEqual(self.kinds(rows), ["agent", "agent"])
         texts = self.texts(rows)
         self.assertIn("first", texts[0])
         self.assertIn("last", texts[1])
-        crew = self.tsesh("list", "--mode", "agents", "--crew", **self.in_tmux())
+        crew = self.muster("list", "--mode", "agents", "--crew", **self.in_tmux())
         texts = self.texts(crew.stdout.splitlines())
         self.assertEqual(
             [next(n for n in ("first", "crewmate", "last") if n in t) for t in texts],
@@ -185,7 +185,7 @@ class AgentRows(Harness):
             ]
         )
         texts = self.texts(
-            self.tsesh("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
+            self.muster("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
         )
         self.assertEqual(texts[0][1], G[S.blocked])
         self.assertIn("lab", texts[0])
@@ -205,14 +205,14 @@ class AgentRows(Harness):
             ]
         )
         texts = self.texts(
-            self.tsesh("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
+            self.muster("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
         )
         self.assertIn("here", texts[0])
         self.assertIn("→ peer-a", texts[1])
 
     def test_header_columns_line_up_with_rows(self):
         self.snapshot([self.own(label="lab", workstream="ws", local=False)])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         start = self.steps()[0]
         columns = plain(start["header"].splitlines()[-1])
         text = self.texts(start["rows"])[0]
@@ -236,11 +236,11 @@ class AgentRows(Harness):
             ]
         )
         agents = self.texts(
-            self.tsesh("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
+            self.muster("list", "--mode", "agents", **self.in_tmux()).stdout.splitlines()
         )
         self.assertIn("tmux", agents[0])
         self.assertIn("rex", agents[1])
-        all_rows = self.tsesh("list", "--mode", "all", **self.in_tmux()).stdout.splitlines()
+        all_rows = self.muster("list", "--mode", "all", **self.in_tmux()).stdout.splitlines()
         agent_lines = [plain(r.split("\t")[0]) for r in all_rows if r.split("\t")[1] == "agent"]
         self.assertIn("tmux", agent_lines[0])
         self.assertIn("rex", agent_lines[1])
@@ -255,7 +255,7 @@ class AgentPicker(Harness):
                 self.own(render_state="done"),
             ]
         )
-        out = self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        out = self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.assertEqual(out.stderr, "")
         start = self.steps()[0]
         prompt = plain(start["prompt"])
@@ -273,7 +273,7 @@ class AgentPicker(Harness):
             ]
         )
         keys = "ctrl-g,ctrl-s,ctrl-a,ctrl-g,ctrl-g"
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect", "--mode", "agents", keys=keys, **self.in_tmux()
         )
         self.assertEqual(out.stderr, "")
@@ -291,7 +291,7 @@ class AgentPicker(Harness):
 
     def test_ctrl_g_from_the_all_view_opens_the_agents_view(self):
         self.snapshot([self.own(label="human", render_state="working")])
-        self.tsesh("pick-and-connect", keys="ctrl-g", **self.in_tmux())
+        self.muster("pick-and-connect", keys="ctrl-g", **self.in_tmux())
         start, after = self.steps()
         self.assertNotIn("agent", self.kinds(start["rows"]))  # working: no row
         self.assertEqual(self.kinds(after["rows"]), ["agent"])
@@ -299,7 +299,7 @@ class AgentPicker(Harness):
 
     def test_enter_on_a_remote_agent_runs_murmur_jump(self):
         self.snapshot([agent_pane(local=False, host="peer-a", jump_target="j9:x")])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect", "--mode", "agents", pick="agent-a", **self.in_tmux()
         )
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -310,7 +310,7 @@ class AgentPicker(Harness):
             pane="block:01a2", server={"kind": "rex"}, jump_target="j9:rex"
         )
         self.snapshot([rex, self.own(label="tmux-agent")])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect", "--mode", "agents", pick="agent-a", **self.in_tmux()
         )
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -319,7 +319,7 @@ class AgentPicker(Harness):
 
     def test_murmur_read_once_per_view_and_cache_warmed(self):
         self.snapshot([self.own()])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         calls = self.murmur_calls()
         self.assertEqual(calls.count("status --json --cached"), 1, calls)
         self.assertNotIn("jump --help", calls)
@@ -340,15 +340,15 @@ class CurrentMarker(Harness):
             ]
         )
         args = ("pick-and-connect", "--client", client)
-        self.tsesh(*args, "--mode", "agents", **self.in_tmux())
+        self.muster(*args, "--mode", "agents", **self.in_tmux())
         texts = self.texts(self.steps()[0]["rows"])
         self.assertEqual([t[0] for t in texts], ["◆", " "])
-        self.tsesh(*args, "--mode", "sessions", **self.in_tmux())
+        self.muster(*args, "--mode", "sessions", **self.in_tmux())
         rows = {
             r.split("\t")[2]: plain(r.split("\t")[0]) for r in self.steps()[0]["rows"]
         }
         self.assertEqual(rows["notes"][0], "◆")
-        self.assertEqual(rows["elsewhere"][0], tsesh.ATTACHED_MARK)
+        self.assertEqual(rows["elsewhere"][0], muster.ATTACHED_MARK)
         self.assertEqual(rows["other"][0], " ")
 
 
@@ -359,7 +359,7 @@ class CachedOpen(Harness):
         return [r.split("\t")[2] for r in rows]
 
     def open_sessions(self, **kw):
-        out = self.tsesh("pick-and-connect", "--mode", "sessions", **kw)
+        out = self.muster("pick-and-connect", "--mode", "sessions", **kw)
         self.assertEqual(out.stderr, "")
         return self.steps()[0]
 
@@ -368,7 +368,7 @@ class CachedOpen(Harness):
         self.assertEqual(start["input"], start["rows"])
         self.assertIn("notes", self.names(start["rows"]))
         self.assertEqual(
-            len(list((self.tmp / "state" / "tsesh" / "views").iterdir())), 1
+            len(list((self.tmp / "state" / "muster" / "views").iterdir())), 1
         )
 
     def test_next_open_starts_on_the_cache_then_refreshes(self):
@@ -385,7 +385,7 @@ class CachedOpen(Harness):
     def test_cached_open_reads_murmur_once(self):
         self.snapshot([self.own()])
         for _ in range(2):  # the second open is the cached one
-            self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+            self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.assertNotEqual(self.steps()[0]["input"], [])
         calls = self.murmur_calls()
         self.assertEqual(calls.count("status --json --cached"), 1, calls)
@@ -397,7 +397,7 @@ class CachedOpen(Harness):
 
     def test_unreadable_cache_falls_back_to_a_fresh_list(self):
         self.open_sessions(**self.in_tmux())
-        for cache in (self.tmp / "state" / "tsesh" / "views").iterdir():
+        for cache in (self.tmp / "state" / "muster" / "views").iterdir():
             cache.write_text("{not json")
         self.tmux("new-session", "-d", "-s", "later")
         start = self.open_sessions(**self.in_tmux())
@@ -407,7 +407,7 @@ class CachedOpen(Harness):
         client = self.attach("notes")
         args = ("--client", client)
         for _ in range(2):  # the second open is the cached one
-            out = self.tsesh(
+            out = self.muster(
                 "pick-and-connect", "--mode", "sessions", *args, **self.in_tmux()
             )
             self.assertEqual(out.stderr, "")
@@ -419,9 +419,9 @@ class CachedOpen(Harness):
     def test_enter_on_a_cached_row_acts_on_its_fresh_state(self):
         remote = {"local": False, "host": "peer-a"}
         self.snapshot([agent_pane(jump_target="j1:old", **remote)])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.snapshot([agent_pane(jump_target="j2:new", **remote)])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
@@ -441,8 +441,8 @@ class CachedOpen(Harness):
         crew = agent_pane(label="delegate-x", local=False, host="peer-a", visible=False)
         crew["jump_target"] = "j3:crew"
         self.snapshot([crew])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
-        out = self.tsesh(
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
@@ -456,9 +456,9 @@ class CachedOpen(Harness):
 
     def test_enter_on_a_cached_row_that_is_gone_does_nothing(self):
         self.snapshot([agent_pane(local=False, host="peer-a")])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.snapshot([])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
@@ -473,7 +473,7 @@ class CachedOpen(Harness):
 
 class EmptyState(Harness):
     def test_no_agents_says_so_and_stays_open(self):
-        out = self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        out = self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.assertEqual(out.stderr, "")
         self.assertEqual(out.returncode, 0)  # esc is a clean exit
         start = self.steps()[0]
@@ -484,7 +484,7 @@ class EmptyState(Harness):
 
     def test_only_crew_points_at_the_toggle(self):
         self.snapshot([self.own(visible=False), self.own(visible=False)])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         header = plain(self.steps()[0]["header"])
         self.assertIn("No human agents (+2 crew: ctrl-g)", header)
 
@@ -493,27 +493,27 @@ class OutsideTmux(Harness):
     def test_no_server_is_started_and_enter_uses_murmur_jump(self):
         absent = self.tmp / "absent"
         self.snapshot([agent_pane(server={"kind": "path", "value": str(absent)})])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
             pick="agent-a",
-            TSESH_TMUX_SOCKET_PATH=str(absent),
+            MUSTER_TMUX_SOCKET_PATH=str(absent),
         )
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertFalse(absent.exists())
         self.assertIn("jump j1:abc", self.murmur_calls())
 
-    def test_an_agent_on_tsesh_server_still_goes_through_jump_outside_tmux(self):
+    def test_an_agent_on_muster_server_still_goes_through_jump_outside_tmux(self):
         self.tmux("new-window", "-t", "notes:", "-n", "two")
         before = self.tmux("display-message", "-p", "-t", "notes", "#{pane_id}")
         self.snapshot([self.own()])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
             pick="agent-a",
-            TSESH_TMUX_SOCKET_PATH=str(self.sock),
+            MUSTER_TMUX_SOCKET_PATH=str(self.sock),
         )
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("jump j1:abc", self.murmur_calls())
@@ -525,7 +525,7 @@ class OutsideTmux(Harness):
         client = self.attach("other")
         self.tmux("new-window", "-t", "notes:", "-n", "two")
         self.snapshot([self.own()])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
@@ -544,7 +544,7 @@ class OutsideTmux(Harness):
 
 class MurmurUnavailable(Harness):
     def header(self, **env):
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect", "--mode", "agents", **self.in_tmux(), **env
         )
         self.assertEqual((out.returncode, out.stderr), (0, ""))  # clean exit
@@ -554,7 +554,7 @@ class MurmurUnavailable(Harness):
 
     def test_missing_murmur(self):
         self.assertIn(
-            "murmur not installed", self.header(TSESH_MURMUR="/nonexistent/murmur")
+            "murmur not installed", self.header(MUSTER_MURMUR="/nonexistent/murmur")
         )
 
     def test_old_murmur(self):
@@ -585,7 +585,7 @@ class MurmurUnavailable(Harness):
         for panes in cases:
             with self.subTest(panes=panes[-1]):
                 self.snapshot(panes)
-                out = self.tsesh("list", "--mode", "all", **self.in_tmux())
+                out = self.muster("list", "--mode", "all", **self.in_tmux())
                 self.assertEqual((out.returncode, out.stderr), (0, ""))
                 rows = out.stdout.splitlines()
                 self.assertNotIn("agent", self.kinds(rows))
@@ -605,7 +605,7 @@ class SessionNotice(Harness):
         self.snapshot([self.own()], peers=peers)
         for mode in ("agents", "all"):
             with self.subTest(mode=mode):
-                self.tsesh("pick-and-connect", "--mode", mode, **self.in_tmux())
+                self.muster("pick-and-connect", "--mode", mode, **self.in_tmux())
                 first = plain(self.steps()[0]["header"].splitlines()[0])
                 self.assertIn("peer-a", first)
                 self.assertNotIn("peer-b", first)
@@ -627,7 +627,7 @@ class SessionNotice(Harness):
             },
         ]
         self.snapshot([self.own()], peers=peers)
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         first = plain(self.steps()[0]["header"].splitlines()[0])
         self.assertEqual(
             first,
@@ -641,7 +641,7 @@ class SessionNotice(Harness):
             with self.subTest(seen=seen):
                 peer = {"name": "peer-a", "needs_session": True, "fetched_at": fetched}
                 self.snapshot([self.own()], peers=[peer])
-                self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+                self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
                 first = plain(self.steps()[0]["header"].splitlines()[0])
                 self.assertIn(f"(last seen {seen})", first)
                 self.assertTrue(first.endswith(" peer-a"), first)
@@ -649,12 +649,12 @@ class SessionNotice(Harness):
     def test_ill_typed_target_rejects_the_snapshot(self):
         peer = {"name": "p", "target": 7, "needs_session": True, "fetched_at": None}
         self.snapshot([self.own()], peers=[peer])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.assertIn("murmur too old", plain(self.steps()[0]["header"]))
 
     def test_no_notice_without_a_gated_peer(self):
         self.snapshot([self.own()], peers=[{"name": "peer-a", "needs_session": False}])
-        self.tsesh("pick-and-connect", "--mode", "agents", **self.in_tmux())
+        self.muster("pick-and-connect", "--mode", "agents", **self.in_tmux())
         self.assertNotIn("peer-a", plain(self.steps()[0]["header"]))
 
 
@@ -670,10 +670,10 @@ class AgentsKey(unittest.TestCase):
         self.env = dict(os.environ, TMUX=f"{sock},1,0")
 
     def bind(self, *options):
-        """Set OPTIONS, source tsesh.tmux, return the prefix table."""
+        """Set OPTIONS, source muster.tmux, return the prefix table."""
         for name, value in options:
             subprocess.run([*self.tmux, "set-option", "-g", name, value], check=True)
-        subprocess.run(["bash", str(ROOT / "tsesh.tmux")], env=self.env, check=True)
+        subprocess.run(["bash", str(ROOT / "muster.tmux")], env=self.env, check=True)
         return subprocess.run(
             [*self.tmux, "list-keys", "-T", "prefix"],
             capture_output=True,
@@ -693,14 +693,14 @@ class AgentsKey(unittest.TestCase):
         self.assertIn("display-popup", keys[0])
 
     def test_empty_option_unbinds(self):
-        keys = self.bind(("@tsesh_key_agents", ""))
+        keys = self.bind(("@muster_key_agents", ""))
         self.assertNotIn("--mode agents", keys)
 
     def test_empty_option_unbinds_a_key_bound_by_an_earlier_source(self):
         defaults = {"pick": "s", "agents": "a", "last": "g", "root": "T"}
         for name, key in defaults.items():
             with self.subTest(option=name):
-                option = f"@tsesh_key_{name}"
+                option = f"@muster_key_{name}"
                 self.assertTrue(self.bound(self.bind(), key))
                 self.assertFalse(self.bound(self.bind((option, "")), key))
                 self.assertTrue(self.bound(self.bind((option, "z")), "z"))
@@ -708,17 +708,17 @@ class AgentsKey(unittest.TestCase):
                 subprocess.run([*self.tmux, "set-option", "-gu", option], check=True)
 
     def test_moving_a_key_frees_the_old_one(self):
-        self.bind(("@tsesh_key_agents", "z"))
-        keys = self.bind(("@tsesh_key_agents", "y"))
+        self.bind(("@muster_key_agents", "z"))
+        keys = self.bind(("@muster_key_agents", "y"))
         self.assertFalse(self.bound(keys, "z"))
         self.assertIn("--mode agents", self.bound(keys, "y")[0])
 
     def test_a_key_the_user_rebound_is_left_alone(self):
-        self.bind(("@tsesh_key_agents", "z"))
+        self.bind(("@muster_key_agents", "z"))
         subprocess.run(
             [*self.tmux, "bind-key", "z", "display-message", "mine"], check=True
         )
-        keys = self.bind(("@tsesh_key_agents", ""))
+        keys = self.bind(("@muster_key_agents", ""))
         self.assertIn("mine", self.bound(keys, "z")[0])
 
 
@@ -730,7 +730,7 @@ class RealFzf(Harness):
         full = {**self.env, "PATH": os.environ["PATH"], **env}
         script = self.tmp / "picker.sh"
         exports = "".join(f"export {k}={shlex.quote(v)}\n" for k, v in full.items())
-        cmd = " ".join(shlex.quote(a) for a in (str(TSESH), *args))
+        cmd = " ".join(shlex.quote(a) for a in (str(MUSTER), *args))
         script.write_text(f"{exports}{cmd}\necho EXIT=$?\nsleep 60\n")
         script.chmod(0o755)
         self.tmux("new-window", "-d", "-t", "notes:", "-n", "picker", str(script))
@@ -833,13 +833,13 @@ class NamedSocketAlias(Harness):
             ]
         )
         self.env = env
-        out = self.tsesh("list", "--mode", "agents", TSESH_TMUX_SOCKET_NAME="alias")
+        out = self.muster("list", "--mode", "agents", MUSTER_TMUX_SOCKET_NAME="alias")
         row = out.stdout.splitlines()[0].split("\t")
-        fields = dict(zip(tsesh.FZF_ROW_FIELDS, row, strict=True))
+        fields = dict(zip(muster.FZF_ROW_FIELDS, row, strict=True))
         self.assertEqual(fields["here"], "1")
 
         def preview():
-            return self.tsesh(
+            return self.muster(
                 "preview",
                 "--kind",
                 "agent",
@@ -853,7 +853,7 @@ class NamedSocketAlias(Harness):
                 "1",
                 "--socket",
                 fields["socket"],
-                TSESH_TMUX_SOCKET_NAME="alias",
+                MUSTER_TMUX_SOCKET_NAME="alias",
             ).stdout
 
         self.assertIn("A_CONTENT", preview())
@@ -875,14 +875,14 @@ class FailureOnTheInvokingServer(Harness):
                 remote = agent_pane(local=False, host="peer-a", jump_target=target)
                 self.snapshot([remote])
                 args = ["--client", given] if given else []
-                out = self.tsesh(
+                out = self.muster(
                     "pick-and-connect",
                     "--mode",
                     "agents",
                     *args,
                     pick="agent-a",
                     FAKE_MURMUR_JUMP_RC="42",
-                    TSESH_TMUX_SOCKET_PATH=str(other),
+                    MUSTER_TMUX_SOCKET_PATH=str(other),
                     **self.in_tmux(),
                 )
                 self.assertEqual(out.returncode, 1)
@@ -894,22 +894,22 @@ class FailureOnTheInvokingServer(Harness):
 
 @support.live("tmux", "fzf")
 class PluginPathQuoting(Harness):
-    """tsesh.tmux sourced from a directory whose name a shell would split."""
+    """muster.tmux sourced from a directory whose name a shell would split."""
 
     def source_from(self, name):
         link = self.tmp / name
         link.symlink_to(ROOT)
         for key in (
-            "TSESH_MURMUR",
+            "MUSTER_MURMUR",
             "FAKE_MURMUR_LOG",
             "FAKE_MURMUR_JSON",
-            "TSESH_CONFIG",
+            "MUSTER_CONFIG",
             "XDG_STATE_HOME",
             "_ZO_DATA_DIR",
         ):
             self.tmux("set-environment", "-g", key, self.env[key])
         subprocess.run(
-            ["bash", str(link / "tsesh.tmux")],
+            ["bash", str(link / "muster.tmux")],
             env={**os.environ, "TMUX": f"{self.sock},1,0"},
             check=True,
         )
@@ -991,7 +991,7 @@ class SocketPinnedAtStart(Harness):
             server={"kind": "label", "value": "review"},
         )
         self.snapshot([row])
-        out = self.tsesh(
+        out = self.muster(
             "pick-and-connect",
             "--mode",
             "agents",
@@ -999,7 +999,7 @@ class SocketPinnedAtStart(Harness):
             client,
             pick="cache-from-A",
             TMUX_TMPDIR=str(tmpdir),
-            TSESH_TMUX_SOCKET_NAME="review",
+            MUSTER_TMUX_SOCKET_NAME="review",
             FAKE_MURMUR_ON_STATUS=f"ln -sfn {shlex.quote(str(self.sock))} "
             f"{shlex.quote(str(alias))}",
             **self.in_tmux(),
@@ -1032,12 +1032,12 @@ class WindowPaths(unittest.TestCase):
         zoxide.write_text(f"#!/bin/sh\nprintf '%s\\n' {shlex.quote(listed)}\n")
         zoxide.chmod(0o755)
         self.env = {
-            **{k: v for k, v in os.environ.items() if not k.startswith("TSESH_")},
+            **{k: v for k, v in os.environ.items() if not k.startswith("MUSTER_")},
             "PATH": f"{bindir}:{os.environ['PATH']}",
             "HOME": str(self.tmp),
-            "TSESH_TMUX_SOCKET_PATH": str(self.sock),
-            "TSESH_CONFIG": str(self.config()),
-            "TSESH_MURMUR": "/nonexistent/murmur",
+            "MUSTER_TMUX_SOCKET_PATH": str(self.sock),
+            "MUSTER_CONFIG": str(self.config()),
+            "MUSTER_MURMUR": "/nonexistent/murmur",
             "XDG_STATE_HOME": str(self.tmp / "state"),
         }
         # proj: active window in root, two more in other; flat: one dir only.
@@ -1075,9 +1075,9 @@ class WindowPaths(unittest.TestCase):
             [*self.tmux, *args], capture_output=True, text=True, check=False
         ).stdout
 
-    def tsesh(self, *args):
+    def muster(self, *args):
         return subprocess.run(
-            [str(TSESH), *args],
+            [str(MUSTER), *args],
             env=self.env,
             capture_output=True,
             text=True,
@@ -1086,7 +1086,7 @@ class WindowPaths(unittest.TestCase):
         )
 
     def rows(self, mode="all"):
-        out = self.tsesh("list", "--mode", mode)
+        out = self.muster("list", "--mode", mode)
         self.assertEqual(out.returncode, 0, out.stderr)
         return {
             (r.split("\t")[1], r.split("\t")[2]): plain(r.split("\t")[0])
@@ -1133,7 +1133,7 @@ class WindowPaths(unittest.TestCase):
         self.on_tmux(
             "set-option", "-w", "-t", "proj:2", "@test_window_program_state", "bogus"
         )
-        out = self.tsesh("preview", "--kind", "tmux", "--session-name", "proj")
+        out = self.muster("preview", "--kind", "tmux", "--session-name", "proj")
         windows = [ln for ln in out.stdout.splitlines() if re.match(r"[* ] \d+ ", ln)]
         self.assertIn(f" 0 {G[S.working]} ", windows[0])
         self.assertIn(f" 1 {G[S.blocked]} ", windows[1])
@@ -1141,7 +1141,7 @@ class WindowPaths(unittest.TestCase):
         self.assertIn("attention 1", out.stdout.splitlines()[0])
 
     def test_preview_lists_every_window(self):
-        out = self.tsesh("preview", "--kind", "tmux", "--session-name", "proj")
+        out = self.muster("preview", "--kind", "tmux", "--session-name", "proj")
         lines = out.stdout.splitlines()
         windows = [line for line in lines if re.match(r"[* ] \d+ ", line)]
         self.assertEqual(len(windows), 3, out.stdout)
@@ -1153,7 +1153,7 @@ class WindowPaths(unittest.TestCase):
 
     def test_preview_of_a_gone_session_shows_its_directory(self):
         (self.dirs["zox"] / "marker-file").touch()
-        out = self.tsesh(
+        out = self.muster(
             "preview",
             "--kind",
             "tmux",

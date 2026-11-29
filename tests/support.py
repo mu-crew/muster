@@ -24,15 +24,15 @@ from typing import TypeVar
 
 T = TypeVar("T")
 
-# TSESH_FAST=1: the fast gate. Skips every test that starts a real tmux
+# MUSTER_FAST=1: the fast gate. Skips every test that starts a real tmux
 # server or client, or fzf.
-FAST = os.environ.get("TSESH_FAST") == "1"
+FAST = os.environ.get("MUSTER_FAST") == "1"
 
 
 def live(*tools: str) -> Callable[[T], T]:
     """Mark a test (class) that starts real TOOLS (tmux, fzf)."""
     if FAST:
-        return unittest.skip("TSESH_FAST=1 skips tests that start tmux or fzf")
+        return unittest.skip("MUSTER_FAST=1 skips tests that start tmux or fzf")
     missing = [t for t in tools if not shutil.which(t)]
     if missing:
         return unittest.skip(f"needs {' and '.join(missing)}")
@@ -51,9 +51,9 @@ os.environ["TMUX_TMPDIR"] = RUN_DIR
 # $TMUX or Rex sets it to its own isolated server/stub.
 for _var in ("TMUX", "TMUX_PANE", "REX_BLOCK", "REX_SESSION", "REX_SERVER", "REX_CLIENT", "TERM_PROGRAM"):
     os.environ.pop(_var, None)
-os.environ.setdefault("TSESH_REX", "")
+os.environ.setdefault("MUSTER_REX", "")
 # The picker gives murmur 1 s by default; a fake murmur under load needs more.
-os.environ["TSESH_MURMUR_TIMEOUT"] = "30"
+os.environ["MUSTER_MURMUR_TIMEOUT"] = "30"
 
 
 def wait_until(probe: Callable[[], T], timeout: float = WAIT) -> T | None:

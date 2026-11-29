@@ -5,6 +5,26 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-11-29
+
+### Changed (breaking)
+
+- **Renamed to muster.** The picker is `muster` (was `tsesh`): the binary
+  `bin/muster`, the TPM entry point `muster.tmux`, the repo
+  `mu-crew/muster`, and the npm package `@mu-crew/muster`. The `TSESH_*`
+  environment variables are `MUSTER_*`, the tmux options `@tsesh_key_*` are
+  `@muster_key_*`, and the state directory is `$XDG_STATE_HOME/muster`.
+- **Config moved** to `~/.config/muster/config.toml`. The old
+  `~/.config/tsesh/config.toml` and `~/.config/tmux/tms.toml` are still read,
+  with a warning to move them.
+- **TPM:** change `@plugin 'mu-crew/tmux-session-picker'` to
+  `@plugin 'mu-crew/muster'`, and point any `tsesh` binding at `muster`.
+
+### Added
+
+- **npm:** `npm install -g @mu-crew/muster` puts `muster` on PATH. The
+  script is one Python file (3.11+) with no third-party dependencies.
+
 ## [2.1.0] - 2026-11-29
 
 ### Added

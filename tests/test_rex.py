@@ -1,4 +1,4 @@
-"""Tests for tsesh's Rex session listing, switching, creation, preview, and kill."""
+"""Tests for muster's Rex session listing, switching, creation, preview, and kill."""
 
 import json
 import os
@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import support  # noqa: F401
-from test_tsesh import ANSI, TSESH, tsesh
+from test_muster import ANSI, MUSTER, muster
 
 
 def make_fake_rex(directory: Path, log_path: Path) -> Path:
@@ -76,20 +76,20 @@ CLIENT_LS = ["--autostart=false", "--timeout", "1s", "client", "ls", "--json"]
 
 class RexIntegration(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="tsesh-rex-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="muster-rex-"))
         self.log = self.tmp / "rex.log"
         self.fake_rex = make_fake_rex(self.tmp, self.log)
         self.cfg = self.tmp / "config.toml"
         self.cfg.write_text("")
         self.saved = {
             k: os.environ.get(k)
-            for k in ("TSESH_REX", "TSESH_CONFIG", "TERM_PROGRAM", "REX_BLOCK", "TMUX")
+            for k in ("MUSTER_REX", "MUSTER_CONFIG", "TERM_PROGRAM", "REX_BLOCK", "TMUX")
         }
-        os.environ["TSESH_REX"] = str(self.fake_rex)
-        os.environ["TSESH_CONFIG"] = str(self.cfg)
+        os.environ["MUSTER_REX"] = str(self.fake_rex)
+        os.environ["MUSTER_CONFIG"] = str(self.cfg)
         # The fake server's app client (pid 111) is this machine's Rex.app.
         self.local_app = mock.patch.object(
-            tsesh, "pid_runs_rex_app", side_effect=lambda pid: pid == 111
+            muster, "pid_runs_rex_app", side_effect=lambda pid: pid == 111
         )
         self.local_app.start()
 
@@ -107,21 +107,21 @@ class RexIntegration(unittest.TestCase):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
 
     def test_sessions_view_lists_rex_sessions(self):
-        entries = tsesh.build_entries("sessions", live={})
+        entries = muster.build_entries("sessions", live={})
         rex_rows = [e for e in entries if e.kind == "rex"]
         self.assertEqual([e.name for e in rex_rows], ["dotfiles", "murmur"])
         self.assertEqual([e.session_id for e in rex_rows], ["session:r1", "session:r2"])
         self.assertEqual(rex_rows[0].counts, "rex")
         # Not the current-row marker, which sits one column to the left.
         self.assertEqual(rex_rows[0].icon, "■")
-        self.assertNotEqual(rex_rows[0].icon, tsesh.CURRENT_MARK)
+        self.assertNotEqual(rex_rows[0].icon, muster.CURRENT_MARK)
         self.assertIn("dotfiles", ANSI.sub("", rex_rows[0].visible_text()))
 
     def test_sessions_hidden_without_a_rex_app(self):
         # A headless Rex server (Linux, no app): nothing could show them.
         os.environ["FAKE_REX_CLIENT_KIND"] = "cli"
         try:
-            entries = tsesh.build_entries("sessions", live={})
+            entries = muster.build_entries("sessions", live={})
         finally:
             os.environ.pop("FAKE_REX_CLIENT_KIND", None)
         self.assertEqual([e for e in entries if e.kind == "rex"], [])
@@ -129,35 +129,35 @@ class RexIntegration(unittest.TestCase):
     def test_rex_client_must_match_when_named(self):
         os.environ["REX_CLIENT"] = "ipad"
         try:
-            self.assertFalse(tsesh.rex_has_app())
+            self.assertFalse(muster.rex_has_app())
             os.environ["REX_CLIENT"] = "mac"
-            self.assertTrue(tsesh.rex_has_app())
+            self.assertTrue(muster.rex_has_app())
         finally:
             os.environ.pop("REX_CLIENT", None)
 
     def test_in_rex_detection_from_rex_block(self):
-        self.assertTrue(tsesh.in_rex({"TERM_PROGRAM": "rex", "REX_BLOCK": "block:1"}))
+        self.assertTrue(muster.in_rex({"TERM_PROGRAM": "rex", "REX_BLOCK": "block:1"}))
         self.assertTrue(
-            tsesh.in_rex({"TERM_PROGRAM": "rex", "REX_SESSION": "session:1"})
+            muster.in_rex({"TERM_PROGRAM": "rex", "REX_SESSION": "session:1"})
         )
-        self.assertFalse(tsesh.in_rex({"TERM_PROGRAM": "rex"}))
+        self.assertFalse(muster.in_rex({"TERM_PROGRAM": "rex"}))
         self.assertFalse(
-            tsesh.in_rex(
+            muster.in_rex(
                 {"TMUX": "/tmp/s,1,0", "TERM_PROGRAM": "rex", "REX_BLOCK": "block:1"}
             )
         )
 
     def test_murmur_jump_env_backfills_rex_session_from_rex_block(self):
-        env = tsesh.murmur_jump_env({"TERM_PROGRAM": "rex", "REX_BLOCK": "block:1"})
+        env = muster.murmur_jump_env({"TERM_PROGRAM": "rex", "REX_BLOCK": "block:1"})
         self.assertEqual(env["REX_SESSION"], "block:1")
-        kept = tsesh.murmur_jump_env(
+        kept = muster.murmur_jump_env(
             {"TERM_PROGRAM": "rex", "REX_BLOCK": "block:1", "REX_SESSION": "session:s"}
         )
         self.assertEqual(kept["REX_SESSION"], "session:s")
-        self.assertNotIn("REX_SESSION", tsesh.murmur_jump_env({"REX_BLOCK": "block:1"}))
+        self.assertNotIn("REX_SESSION", muster.murmur_jump_env({"REX_BLOCK": "block:1"}))
         self.assertNotIn(
             "REX_SESSION",
-            tsesh.murmur_jump_env(
+            muster.murmur_jump_env(
                 {"TMUX": "/tmp/s,1,0", "TERM_PROGRAM": "rex", "REX_BLOCK": "block:1"}
             ),
         )
@@ -166,23 +166,23 @@ class RexIntegration(unittest.TestCase):
         os.environ["TERM_PROGRAM"] = "rex"
         os.environ["REX_BLOCK"] = "block:float"
         os.environ.pop("TMUX", None)
-        os.environ["TSESH_MURMUR"] = "/usr/bin/true"
+        os.environ["MUSTER_MURMUR"] = "/usr/bin/true"
         selected = []
-        payload = tsesh.EntryPayload(
+        payload = muster.EntryPayload(
             session_name="s", kind="agent", jump_target="j1:abc"
         )
         with (
             mock.patch.object(
-                tsesh, "rex_session_windows", side_effect=[before, after]
+                muster, "rex_session_windows", side_effect=[before, after]
             ),
             mock.patch.object(
-                tsesh,
+                muster,
                 "rex_select_session",
                 side_effect=lambda s, w="": selected.append((s, w)) or 0,
             ),
         ):
-            rc = tsesh.connect_agent(payload)
-        os.environ.pop("TSESH_MURMUR", None)
+            rc = muster.connect_agent(payload)
+        os.environ.pop("MUSTER_MURMUR", None)
         return rc, selected
 
     def test_agent_jump_in_rex_selects_the_tab_it_opened(self):
@@ -201,7 +201,7 @@ class RexIntegration(unittest.TestCase):
         self.assertEqual(selected, [])
 
     def test_select_rex_session(self):
-        rc = tsesh.rex_select_session("session:r1")
+        rc = muster.rex_select_session("session:r1")
         self.assertEqual(rc, 0)
         self.assertEqual(
             self.rex_calls(),
@@ -214,17 +214,17 @@ class RexIntegration(unittest.TestCase):
     def test_select_refuses_a_lone_rex_app_that_is_not_on_this_machine(self):
         # The only app client is another machine's: showing there would steer its screen.
         with (
-            mock.patch.object(tsesh, "pid_runs_rex_app", return_value=False),
-            mock.patch.object(tsesh, "report_failure") as report,
+            mock.patch.object(muster, "pid_runs_rex_app", return_value=False),
+            mock.patch.object(muster, "report_failure") as report,
         ):
-            self.assertEqual(tsesh.rex_select_session("session:r1"), 1)
+            self.assertEqual(muster.rex_select_session("session:r1"), 1)
         self.assertIn("not connected", report.call_args.args[0])
         self.assertEqual(self.rex_calls(), [CLIENT_LS])
 
     def test_has_app_needs_a_rex_app_on_this_machine(self):
-        with mock.patch.object(tsesh, "pid_runs_rex_app", return_value=False):
-            self.assertFalse(tsesh.rex_has_app())
-        self.assertTrue(tsesh.rex_has_app())
+        with mock.patch.object(muster, "pid_runs_rex_app", return_value=False):
+            self.assertFalse(muster.rex_has_app())
+        self.assertTrue(muster.rex_has_app())
 
     def _ambiguous_select(self, local_pids=(111,), remotes=1):
         os.environ["FAKE_REX_AMBIGUOUS"] = "1"
@@ -232,11 +232,11 @@ class RexIntegration(unittest.TestCase):
         try:
             with (
                 mock.patch.object(
-                    tsesh, "pid_runs_rex_app", side_effect=lambda p: p in local_pids
+                    muster, "pid_runs_rex_app", side_effect=lambda p: p in local_pids
                 ),
-                mock.patch.object(tsesh, "raise_rex_app"),
+                mock.patch.object(muster, "raise_rex_app"),
             ):
-                return tsesh.rex_select_session("session:r1")
+                return muster.rex_select_session("session:r1")
         finally:
             os.environ.pop("FAKE_REX_AMBIGUOUS", None)
             os.environ.pop("FAKE_REX_REMOTES", None)
@@ -271,7 +271,7 @@ class RexIntegration(unittest.TestCase):
         )
 
     def test_select_reports_several_local_apps_instead_of_guessing(self):
-        with mock.patch.object(tsesh, "report_failure") as report:
+        with mock.patch.object(muster, "report_failure") as report:
             self.assertEqual(self._ambiguous_select(local_pids=(111, 222)), 1)
         self.assertIn("REX_CLIENT", report.call_args.args[0])
         self.assertEqual(self.rex_calls(), [CLIENT_LS])  # no select attempted
@@ -300,7 +300,7 @@ class RexIntegration(unittest.TestCase):
         os.environ["TERM_PROGRAM"] = "rex"
         os.environ["REX_BLOCK"] = "block:here"
         os.environ.pop("TMUX", None)
-        rc = tsesh.rex_open_tmux_tab("work", "=work")
+        rc = muster.rex_open_tmux_tab("work", "=work")
         self.assertEqual(rc, 0)
         self.assertEqual(
             self.rex_calls(),
@@ -345,7 +345,7 @@ class RexIntegration(unittest.TestCase):
         os.environ.pop("TMUX", None)
         project = self.tmp / "newproj"
         project.mkdir()
-        rc = tsesh.connect_resolved("newproj", str(project), None, "")
+        rc = muster.connect_resolved("newproj", str(project), None, "")
         self.assertEqual(rc, 0)
         calls = self.rex_calls()
         self.assertEqual(calls[1], CLIENT_LS)
@@ -384,7 +384,7 @@ class RexIntegration(unittest.TestCase):
         os.environ.pop("TMUX", None)
         project = self.tmp / "splitproj"
         project.mkdir()
-        rc = tsesh.connect_resolved("splitproj", str(project), "nvim", "vertical")
+        rc = muster.connect_resolved("splitproj", str(project), "nvim", "vertical")
         self.assertEqual(rc, 0)
         calls = self.rex_calls()
         self.assertEqual(calls[1], CLIENT_LS)
@@ -422,7 +422,7 @@ class RexIntegration(unittest.TestCase):
         os.environ.pop("TMUX", None)
         project = self.tmp / "dotfiles"
         project.mkdir()
-        rc = tsesh.connect_resolved("dotfiles", str(project), None, "")
+        rc = muster.connect_resolved("dotfiles", str(project), None, "")
         self.assertEqual(rc, 0)
         calls = self.rex_calls()
         self.assertEqual(calls[1], CLIENT_LS)
@@ -433,7 +433,7 @@ class RexIntegration(unittest.TestCase):
         )
 
     def test_kill_rex_session(self):
-        rc = tsesh.kill("rex", "session:r2")
+        rc = muster.kill("rex", "session:r2")
         self.assertEqual(rc, 0)
         self.assertEqual(
             self.rex_calls(), [["--autostart=false", "kill", "session:r2"]]
@@ -441,8 +441,8 @@ class RexIntegration(unittest.TestCase):
 
     def test_preview_rex_session(self):
         out = subprocess.run(
-            [str(TSESH), "preview", "--kind", "rex", "--session-id", "session:r1"],
-            env={**os.environ, "TSESH_REX": str(self.fake_rex)},
+            [str(MUSTER), "preview", "--kind", "rex", "--session-id", "session:r1"],
+            env={**os.environ, "MUSTER_REX": str(self.fake_rex)},
             capture_output=True,
             text=True,
             check=False,

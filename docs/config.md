@@ -1,18 +1,18 @@
 # Config
 
-Optional. Without a config file tsesh lists live sessions, zoxide and the scan
+Optional. Without a config file muster lists live sessions, zoxide and the scan
 with sensible filters. Copy [examples/config.toml](../examples/config.toml) to
-`~/.config/tsesh/config.toml` (`$XDG_CONFIG_HOME/tsesh/config.toml`, or the
-file `$TSESH_CONFIG` names) to pin sessions or change the filters.
+`~/.config/muster/config.toml` (`$XDG_CONFIG_HOME/muster/config.toml`, or the
+file `$MUSTER_CONFIG` names) to pin sessions or change the filters.
 
 ## Environment variables
 
-`TSESH_MURMUR` names the murmur to run (default `murmur` on `PATH`) and
-`TSESH_MURMUR_TIMEOUT` its time limit in seconds (default 1).
-`TSESH_REX` names the `rex` to run (default `rex` on `PATH`; empty turns Rex
+`MUSTER_MURMUR` names the murmur to run (default `murmur` on `PATH`) and
+`MUSTER_MURMUR_TIMEOUT` its time limit in seconds (default 1).
+`MUSTER_REX` names the `rex` to run (default `rex` on `PATH`; empty turns Rex
 support off, see [rex.md](rex.md)).
-`TSESH_TMUX_SOCKET_PATH` / `TSESH_TMUX_SOCKET_NAME` point tsesh at another
-tmux server, and `TSESH_FAST=1` selects the fast test gate; both exist for the
+`MUSTER_TMUX_SOCKET_PATH` / `MUSTER_TMUX_SOCKET_NAME` point muster at another
+tmux server, and `MUSTER_FAST=1` selects the fast test gate; both exist for the
 tests.
 
 ## Layout and columns
@@ -33,5 +33,5 @@ state, name, pane count, directory) above the active pane's contents.
 
 ## Theme
 
-Catppuccin Mocha, hardcoded in `bin/tsesh` between `THEME BEGIN` / `THEME END`
+Catppuccin Mocha, hardcoded in `bin/muster` between `THEME BEGIN` / `THEME END`
 markers so a local theme generator can rewrite them.

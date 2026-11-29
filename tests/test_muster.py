@@ -1,4 +1,4 @@
-"""Tests for bin/tsesh. Run with: python3 -m unittest discover -s tests"""
+"""Tests for bin/muster. Run with: python3 -m unittest discover -s tests"""
 
 from __future__ import annotations
 
@@ -24,33 +24,33 @@ from urllib.request import Request
 import support
 
 ROOT = Path(__file__).resolve().parents[1]
-TSESH = ROOT / "bin" / "tsesh"
+MUSTER = ROOT / "bin" / "muster"
 
 
-def load_tsesh():
-    loader = importlib.machinery.SourceFileLoader("tsesh", str(TSESH))
-    spec = importlib.util.spec_from_loader("tsesh", loader)
+def load_muster():
+    loader = importlib.machinery.SourceFileLoader("muster", str(MUSTER))
+    spec = importlib.util.spec_from_loader("muster", loader)
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules["tsesh"] = module
+    sys.modules["muster"] = module
     loader.exec_module(module)
     return module
 
 
-tsesh = load_tsesh()
-State = tsesh.AgentState
+muster = load_muster()
+State = muster.AgentState
 
 
 def setUpModule():
     # Never read the real murmur's state: tests that want one install a fake.
-    os.environ["TSESH_MURMUR"] = "/nonexistent/murmur-for-tests"
+    os.environ["MUSTER_MURMUR"] = "/nonexistent/murmur-for-tests"
 
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def fg_seq(key: str) -> str:
-    hexcolor = tsesh.CATPPUCCIN[key]
+    hexcolor = muster.CATPPUCCIN[key]
     r, g, b = (int(hexcolor[i : i + 2], 16) for i in (1, 3, 5))
     return f"38;2;{r};{g};{b}"
 
@@ -64,30 +64,30 @@ def config(**over):
         "preview_command": "true",
     }
     base.update(over)
-    return tsesh.Config(**base)
+    return muster.Config(**base)
 
 
 class RowRendering(unittest.TestCase):
     def test_counts_cell_fits_its_column(self):
-        cell = tsesh.counts_cell
+        cell = muster.counts_cell
         self.assertEqual(cell(3, 5), "3w 5p")
         self.assertEqual(cell(12, 140), "12w")
         self.assertEqual(cell(140, 900), "99+w")
         for w, p in ((1, 1), (99, 99), (100, 100), (5, 1000)):
-            self.assertLessEqual(len(cell(w, p)), tsesh.COUNTS_WIDTH)
+            self.assertLessEqual(len(cell(w, p)), muster.COUNTS_WIDTH)
 
     def test_every_state_renders(self):
         # Regression carried over from tms: a palette key missing for one state
         # killed the whole picker exactly when a crashed agent existed.
         for state in State:
-            entry = tsesh.Entry(
+            entry = muster.Entry(
                 kind="tmux", name="w", session_name="s", worst_state=state
             )
-            self.assertIn(tsesh.STATE_GLYPH[state], entry.visible_text())
+            self.assertIn(muster.STATE_GLYPH[state], entry.visible_text())
 
     def test_colour_by_state(self):
         def row(state):
-            return tsesh.Entry(
+            return muster.Entry(
                 kind="tmux", name="w", session_name="s", worst_state=state
             ).visible_text()
 
@@ -101,7 +101,7 @@ class RowRendering(unittest.TestCase):
     def test_columns_align_with_the_header(self):
         with_state = ANSI.sub(
             "",
-            tsesh.Entry(
+            muster.Entry(
                 kind="tmux",
                 name="docs",
                 session_name="docs",
@@ -111,13 +111,13 @@ class RowRendering(unittest.TestCase):
         )
         without_state = ANSI.sub(
             "",
-            tsesh.Entry(
+            muster.Entry(
                 kind="tmux", name="shell", session_name="shell", path="/tmp/shell"
             ).visible_text(),
         )
         counted = ANSI.sub(
             "",
-            tsesh.Entry(
+            muster.Entry(
                 kind="tmux",
                 name="live",
                 session_name="live",
@@ -125,25 +125,25 @@ class RowRendering(unittest.TestCase):
                 counts="3w 12p",
             ).visible_text(),
         )
-        header = ANSI.sub("", tsesh.header_text().splitlines()[-1])
+        header = ANSI.sub("", muster.header_text().splitlines()[-1])
         self.assertEqual(header.index("windows"), counted.index("3w 12p"))
         self.assertEqual(header.index("path"), counted.index("~/live"))
         self.assertEqual(header.index("session"), with_state.index("docs"))
         self.assertEqual(
-            header.index("state"), with_state.index(tsesh.STATE_GLYPH[State.done])
+            header.index("state"), with_state.index(muster.STATE_GLYPH[State.done])
         )
         self.assertEqual(header.index("path"), with_state.index("/tmp/docs"))
         self.assertEqual(header.index("path"), without_state.index("/tmp/shell"))
 
     def test_fzf_border_inside_popup(self):
-        self.assertEqual(tsesh.fzf_border({"TMUX": "/tmp/t,1,0"}), "none")
+        self.assertEqual(muster.fzf_border({"TMUX": "/tmp/t,1,0"}), "none")
         self.assertEqual(
-            tsesh.fzf_border({"TMUX": "/tmp/t,1,0", "TMUX_PANE": "%1"}), "rounded"
+            muster.fzf_border({"TMUX": "/tmp/t,1,0", "TMUX_PANE": "%1"}), "rounded"
         )
 
     def test_every_palette_key_is_used(self):
-        source = TSESH.read_text(encoding="utf-8")
-        for key in tsesh.CATPPUCCIN:
+        source = MUSTER.read_text(encoding="utf-8")
+        for key in muster.CATPPUCCIN:
             uses = source.count(f'CATPPUCCIN["{key}"]') + source.count(
                 f"CATPPUCCIN['{key}']"
             )
@@ -155,20 +155,20 @@ class RowRendering(unittest.TestCase):
         self.assertGreater(State.crashed, State.error)
         self.assertGreater(State.error, State.blocked)
         self.assertGreater(State.working, State.waiting)
-        self.assertIn(State.error, tsesh.ATTENTION_STATES)
-        self.assertNotIn(State.waiting, tsesh.ATTENTION_STATES)
+        self.assertIn(State.error, muster.ATTENTION_STATES)
+        self.assertNotIn(State.waiting, muster.ATTENTION_STATES)
 
 
 def at_width(testcase, columns):
     """Render with the layout for a COLUMNS-wide terminal until cleanup."""
-    testcase.addCleanup(setattr, tsesh, "LAYOUT", tsesh.LAYOUT)
-    tsesh.set_layout(columns)
-    return tsesh.LAYOUT
+    testcase.addCleanup(setattr, muster, "LAYOUT", muster.LAYOUT)
+    muster.set_layout(columns)
+    return muster.LAYOUT
 
 
 class Header(unittest.TestCase):
     def test_legend_shows_every_picker_key(self):
-        legend = ANSI.sub("", "\n".join(tsesh.header_text().splitlines()[:-1]))
+        legend = ANSI.sub("", "\n".join(muster.header_text().splitlines()[:-1]))
         for key in ("^a", "^s", "^g", "^f", "^x", "tab", "s-tab", "enter"):
             self.assertIn(key, legend)
 
@@ -176,9 +176,9 @@ class Header(unittest.TestCase):
         for columns in (60, 80, 100, 120, 160, 260):
             with self.subTest(columns=columns):
                 layout = at_width(self, columns)
-                lines = ANSI.sub("", tsesh.header_text()).splitlines()
+                lines = ANSI.sub("", muster.header_text()).splitlines()
                 for line in lines:
-                    self.assertLessEqual(tsesh.cell_width(line), layout.row_width)
+                    self.assertLessEqual(muster.cell_width(line), layout.row_width)
                 legend = " ".join(lines[:-1])
                 for key in ("^a", "^s", "^g", "^f", "^x", "tab", "enter"):
                     self.assertIn(key, legend)
@@ -188,7 +188,7 @@ def long_rows():
     """Rows with every column filled past any width."""
     counts = ((State.crashed, 3), (State.blocked, 12), (State.done, 4))
     return [
-        tsesh.Entry(
+        muster.Entry(
             kind="tmux",
             name="projects/team/some-very-long-project-name/demo",
             session_name="x",
@@ -200,10 +200,10 @@ def long_rows():
             is_running=True,
             marker="current",
         ),
-        tsesh.Entry(
+        muster.Entry(
             kind="zoxide", name="docs", session_name="docs", path="/opt/" + "d" * 80
         ),
-        tsesh.Entry(
+        muster.Entry(
             kind="tmux", name="\u732b" * 30, session_name="cat", counts="1w 1p"
         ),
     ]
@@ -216,7 +216,7 @@ class ResponsiveLayout(unittest.TestCase):
                 layout = at_width(self, columns)
                 for entry in long_rows():
                     text = ANSI.sub("", entry.visible_text())
-                    self.assertLessEqual(tsesh.cell_width(text), layout.row_width, text)
+                    self.assertLessEqual(muster.cell_width(text), layout.row_width, text)
 
     def test_columns_present_by_width(self):
         expect = {  # columns -> (counts, path, preview)
@@ -232,7 +232,7 @@ class ResponsiveLayout(unittest.TestCase):
                 self.assertEqual(layout.show_counts, counts)
                 self.assertEqual(bool(layout.path_width), path)
                 self.assertEqual(layout.preview, preview)
-                header = ANSI.sub("", tsesh.header_text().splitlines()[-1])
+                header = ANSI.sub("", muster.header_text().splitlines()[-1])
                 self.assertEqual("windows" in header, counts)
                 row = ANSI.sub("", long_rows()[0].visible_text())
                 self.assertEqual("12w 34p" in row, counts)
@@ -254,27 +254,27 @@ class ResponsiveLayout(unittest.TestCase):
     def test_escaped_text_fits_and_keeps_its_tail(self):
         path = "/srv/backslashes-" + "\\" * 12 + "Z"
         rows = [
-            tsesh.Entry(
+            muster.Entry(
                 kind="tmux",
                 name="esc\tname\\x",
                 session_name="e",
                 detail=path,
                 counts="1w 1p",
             ),
-            tsesh.Entry(kind="zoxide", name="z", session_name="z", path=path + "\n2"),
+            muster.Entry(kind="zoxide", name="z", session_name="z", path=path + "\n2"),
         ]
         panes = [agent_pane(label="lab\\" * 20, workstream="w\\" * 20, local=False)]
         for columns in (60, 100, 130, 160, 260):
             with self.subTest(columns=columns):
                 layout = at_width(self, columns)
-                agents, _, _ = tsesh.agent_view_entries(panes, crew=False)
+                agents, _, _ = muster.agent_view_entries(panes, crew=False)
                 for entry in [*rows, *agents]:
                     row = entry.to_fzf_row()
                     shown = ANSI.sub("", row.split("\t", 1)[0])
                     self.assertLessEqual(
-                        tsesh.cell_width(shown), layout.row_width, shown
+                        muster.cell_width(shown), layout.row_width, shown
                     )
-                    fields = tsesh.Entry.from_fzf_row(row)
+                    fields = muster.Entry.from_fzf_row(row)
                     self.assertEqual(fields["path"], entry.path)
                 self.assertTrue(
                     ANSI.sub("", rows[0].to_fzf_row().split("\t")[0]).endswith("Z")
@@ -287,24 +287,24 @@ class ResponsiveLayout(unittest.TestCase):
         ]
         for width in range(14, 41):
             with self.subTest(width=width):
-                shown = [tsesh.fit(n, width, keep="middle") for n in names]
+                shown = [muster.fit(n, width, keep="middle") for n in names]
                 for name, text in zip(names, shown, strict=True):
-                    self.assertEqual(tsesh.cell_width(text), width)
+                    self.assertEqual(muster.cell_width(text), width)
                     self.assertTrue(
                         text.rstrip().endswith(name.rsplit("/", 1)[1]), text
                     )
                 self.assertNotEqual(shown[0], shown[1])
         self.assertEqual(
-            tsesh.fit("projects/team/demo", 15, keep="middle"), "projects/…/demo"
+            muster.fit("projects/team/demo", 15, keep="middle"), "projects/…/demo"
         )
-        self.assertEqual(tsesh.fit("a/" + "x" * 30, 10, keep="middle"), "x" * 9 + "…")
+        self.assertEqual(muster.fit("a/" + "x" * 30, 10, keep="middle"), "x" * 9 + "…")
 
     def test_wide_labels_keep_the_columns_aligned(self):
         at_width(self, 160)
-        header = ANSI.sub("", tsesh.header_text().splitlines()[-1])
+        header = ANSI.sub("", muster.header_text().splitlines()[-1])
         for name in ("plain", "\u732b\u732b", "e\u0301t\u00e9", "\u732b" * 40):
             with self.subTest(name=name):
-                entry = tsesh.Entry(
+                entry = muster.Entry(
                     kind="tmux",
                     name=name,
                     session_name="s",
@@ -313,7 +313,7 @@ class ResponsiveLayout(unittest.TestCase):
                 )
                 row = ANSI.sub("", entry.visible_text())
                 before = row[: row.index("1w 1p")]
-                self.assertEqual(tsesh.cell_width(before), header.index("windows"))
+                self.assertEqual(muster.cell_width(before), header.index("windows"))
 
     def test_agent_rows_fit_and_drop_host_then_stream(self):
         panes = [
@@ -329,15 +329,15 @@ class ResponsiveLayout(unittest.TestCase):
         for columns in (40, 60, 100, 160, 260):
             with self.subTest(columns=columns):
                 layout = at_width(self, columns)
-                rows, _, _ = tsesh.agent_view_entries(panes, crew=False)
+                rows, _, _ = muster.agent_view_entries(panes, crew=False)
                 for row in rows:
                     text = ANSI.sub("", row.visible_text())
-                    self.assertLessEqual(tsesh.cell_width(text), layout.row_width, text)
+                    self.assertLessEqual(muster.cell_width(text), layout.row_width, text)
                 header = ANSI.sub(
                     "",
-                    tsesh.header_text(
+                    muster.header_text(
                         "agents",
-                        columns=tsesh.AgentColumns(mux=True, stream=True, host=True),
+                        columns=muster.AgentColumns(mux=True, stream=True, host=True),
                     ),
                 )
                 seen[columns] = (
@@ -350,29 +350,29 @@ class ResponsiveLayout(unittest.TestCase):
         self.assertIn((True, True, False), seen.values())  # host goes first
 
     def test_cell_width(self):
-        self.assertEqual(tsesh.cell_width("abc"), 3)
-        self.assertEqual(tsesh.cell_width("\u732b"), 2)
-        self.assertEqual(tsesh.cell_width("e\u0301"), 1)
-        self.assertEqual(tsesh.cell_width(tsesh.STATE_GLYPH[State.done]), 1)
+        self.assertEqual(muster.cell_width("abc"), 3)
+        self.assertEqual(muster.cell_width("\u732b"), 2)
+        self.assertEqual(muster.cell_width("e\u0301"), 1)
+        self.assertEqual(muster.cell_width(muster.STATE_GLYPH[State.done]), 1)
 
     def test_preview_window_and_toggle_follow_the_width(self):
         for columns, window in ((70, "hidden"), (100, "down,45%"), (200, "right,55%")):
             with self.subTest(columns=columns):
                 at_width(self, columns)
-                cmd = tsesh._fzf_command("all")
+                cmd = muster._fzf_command("all")
                 self.assertIn(window, cmd[cmd.index("--preview-window") + 1])
                 binds = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--bind"]
                 self.assertIn("ctrl-/:toggle-preview", binds)
                 self.assertTrue(any(b.startswith("resize:transform:") for b in binds))
-                legend = ANSI.sub("", tsesh.header_text())
+                legend = ANSI.sub("", muster.header_text())
                 self.assertEqual("^/ preview" in legend, columns < 80)
 
     def test_resize_lays_out_the_same_view_again(self):
         out = io.StringIO()
         env = {"FZF_PROMPT": "crew \u25c8  ", "FZF_COLUMNS": "70"}
         with mock_env(env), contextlib.redirect_stdout(out):
-            at_width(self, tsesh.terminal_columns())
-            tsesh.fzf_action("current")
+            at_width(self, muster.terminal_columns())
+            muster.fzf_action("current")
         actions = out.getvalue()
         self.assertIn("change-preview-window(down,45%,border-top,hidden)", actions)
         self.assertIn("list --mode agents --crew", actions)
@@ -382,12 +382,12 @@ class Version(unittest.TestCase):
     def test_version_flag_prints_the_constant(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
-            tsesh.main(["--version"])
+            muster.main(["--version"])
         self.assertEqual(ctx.exception.code, 0)
-        self.assertEqual(out.getvalue().strip(), f"tsesh {tsesh.VERSION}")
+        self.assertEqual(out.getvalue().strip(), f"muster {muster.VERSION}")
 
     def test_changelog_has_the_current_version_or_unreleased(self):
-        log = (TSESH.parent.parent / "CHANGELOG.md").read_text(encoding="utf-8")
+        log = (MUSTER.parent.parent / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## [Unreleased]", log)
 
 
@@ -402,7 +402,7 @@ class PopupBinding(unittest.TestCase):
         subprocess.run([*tmux, "new-session", "-d", "-s", "x"], check=True)
         env = dict(os.environ, TMUX=f"{sock},1,0")
         subprocess.run(
-            ["bash", str(TSESH.parent.parent / "tsesh.tmux")], env=env, check=True
+            ["bash", str(MUSTER.parent.parent / "muster.tmux")], env=env, check=True
         )
         keys = subprocess.run(
             [*tmux, "list-keys", "-T", "prefix", "s"],
@@ -416,14 +416,14 @@ class PopupBinding(unittest.TestCase):
 
 class Docs(unittest.TestCase):
     def test_readme_documents_every_state(self):
-        readme = (TSESH.parent.parent / "README.md").read_text(encoding="utf-8")
+        readme = (MUSTER.parent.parent / "README.md").read_text(encoding="utf-8")
         for state in State:
             self.assertIn(f"`{state.name}`", readme)
 
 
 class RowRoundTrip(unittest.TestCase):
     def test_payload_survives(self):
-        entry = tsesh.Entry(
+        entry = muster.Entry(
             kind="default",
             name="proj",
             session_name="proj",
@@ -431,57 +431,57 @@ class RowRoundTrip(unittest.TestCase):
             startup="nvim",
             split="vertical",
         )
-        payload = tsesh.EntryPayload.from_fzf_row(entry.to_fzf_row())
+        payload = muster.EntryPayload.from_fzf_row(entry.to_fzf_row())
         self.assertEqual(
             (payload.session_name, payload.path, payload.startup, payload.split),
             ("proj", "/tmp/proj", "nvim", "vertical"),
         )
 
     def test_trailing_empty_fields(self):
-        row = tsesh.Entry(
+        row = muster.Entry(
             kind="tmux", name="s", session_name="s", path="/tmp/s"
         ).to_fzf_row()
-        self.assertEqual(len(row.split("\t")), len(tsesh.FZF_ROW_FIELDS))
-        payload = tsesh.EntryPayload.from_fzf_row(row)
+        self.assertEqual(len(row.split("\t")), len(muster.FZF_ROW_FIELDS))
+        payload = muster.EntryPayload.from_fzf_row(row)
         self.assertIsNone(payload.startup)
-        self.assertEqual(payload.split, tsesh.DEFAULT_SPLIT)
+        self.assertEqual(payload.split, muster.DEFAULT_SPLIT)
 
     def test_odd_characters_never_shift_a_field(self):
         import random
 
         rng = random.Random(0)
         alphabet = ["\\", "\t", "\r", "\n", "t", "n", "r", "\\t", "$2", " ", "'", "é"]
-        fields = [n for n in tsesh.FZF_ROW_FIELDS if n != "display"]
+        fields = [n for n in muster.FZF_ROW_FIELDS if n != "display"]
         for _ in range(500):
             values = {
                 n: "".join(rng.choices(alphabet, k=rng.randrange(6))) for n in fields
             }
-            values["kind"] = rng.choice(sorted(tsesh.KIND_ICON))
-            entry = tsesh.Entry(name=values["session_name"], **values)
+            values["kind"] = rng.choice(sorted(muster.KIND_ICON))
+            entry = muster.Entry(name=values["session_name"], **values)
             row = entry.to_fzf_row()
-            self.assertEqual(len(row.split("\t")), len(tsesh.FZF_ROW_FIELDS))
+            self.assertEqual(len(row.split("\t")), len(muster.FZF_ROW_FIELDS))
             self.assertNotIn("\n", row)
             self.assertNotIn("\r", row)
-            parsed = tsesh.Entry.from_fzf_row(row)
+            parsed = muster.Entry.from_fzf_row(row)
             self.assertEqual(parsed, {"display": entry.visible_text(), **values})
-            payload = tsesh.EntryPayload.from_fzf_row(row)
+            payload = muster.EntryPayload.from_fzf_row(row)
             self.assertEqual(payload.session_name, values["session_name"])
             self.assertEqual(payload.path, values["path"] or None)
             self.assertEqual(payload.startup, values["startup"] or None)
 
     def test_short_row_fails_loudly(self):
-        with self.assertRaises(tsesh.ConfigError):
-            tsesh.Entry.from_fzf_row("a\tb")
+        with self.assertRaises(muster.ConfigError):
+            muster.Entry.from_fzf_row("a\tb")
 
 
 class Paths(unittest.TestCase):
     def test_session_names(self):
-        self.assertEqual(tsesh.sanitize_session_part("a.b"), "a_b")
-        self.assertEqual(tsesh.sanitize_session_part("a  b//c"), "a-b-c")
-        self.assertEqual(tsesh.sanitize_session_part("--x--"), "x")
+        self.assertEqual(muster.sanitize_session_part("a.b"), "a_b")
+        self.assertEqual(muster.sanitize_session_part("a  b//c"), "a-b-c")
+        self.assertEqual(muster.sanitize_session_part("--x--"), "x")
         home = Path.home()
-        self.assertEqual(tsesh.session_name_for_path(str(home / "a.b" / "c")), "a_b/c")
-        self.assertEqual(tsesh.session_name_for_path("/"), "session")
+        self.assertEqual(muster.session_name_for_path(str(home / "a.b" / "c")), "a_b/c")
+        self.assertEqual(muster.session_name_for_path("/"), "session")
 
     def test_useful_paths(self):
         home = Path.home()
@@ -498,7 +498,7 @@ class Paths(unittest.TestCase):
         for path, mode, want in cases:
             with self.subTest(path=path, mode=mode):
                 self.assertEqual(
-                    tsesh.is_useful_path(str(path), mode=mode, config=cfg), want
+                    muster.is_useful_path(str(path), mode=mode, config=cfg), want
                 )
 
     def test_path_aliases_dedupe(self):
@@ -509,7 +509,7 @@ class Paths(unittest.TestCase):
             alias.symlink_to(real, target_is_directory=True)
             cfg = config()
             self.assertEqual(
-                tsesh.build_path_entries(
+                muster.build_path_entries(
                     kind="zoxide",
                     paths=[str(alias)],
                     configured_paths={str(real)},
@@ -518,7 +518,7 @@ class Paths(unittest.TestCase):
                 ),
                 [],
             )
-            listed = tsesh.build_path_entries(
+            listed = muster.build_path_entries(
                 kind="zoxide",
                 paths=[str(real), str(alias)],
                 configured_paths=set(),
@@ -543,56 +543,80 @@ def mock_env(env, remove=()):
 
 class Config(unittest.TestCase):
     def setUp(self):
-        tsesh.load_config.cache_clear()
+        muster.load_config.cache_clear()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.addCleanup(tsesh.load_config.cache_clear)
-        self._paths = (tsesh.CONFIG_PATH, tsesh.LEGACY_CONFIG_PATH)
+        self.addCleanup(muster.load_config.cache_clear)
+        self._paths = (
+            muster.CONFIG_PATH,
+            muster.LEGACY_CONFIG_PATH,
+            muster.PRE_RENAME_CONFIG_PATH,
+        )
         self.addCleanup(self._restore)
 
     def _restore(self):
-        tsesh.CONFIG_PATH, tsesh.LEGACY_CONFIG_PATH = self._paths
+        muster.CONFIG_PATH, muster.LEGACY_CONFIG_PATH, muster.PRE_RENAME_CONFIG_PATH = (
+            self._paths
+        )
+
+    def _no_legacy_configs(self):
+        muster.LEGACY_CONFIG_PATH = Path(self.tmp.name) / "also-missing.toml"
+        muster.PRE_RENAME_CONFIG_PATH = Path(self.tmp.name) / "missing-too.toml"
 
     def test_no_config_still_works(self):
-        tsesh.CONFIG_PATH = Path(self.tmp.name) / "missing.toml"
-        tsesh.LEGACY_CONFIG_PATH = Path(self.tmp.name) / "also-missing.toml"
-        cfg = tsesh.load_config()
+        muster.CONFIG_PATH = Path(self.tmp.name) / "missing.toml"
+        self._no_legacy_configs()
+        cfg = muster.load_config()
         self.assertEqual(cfg.sessions, ())
         self.assertIn("{path}", cfg.preview_command)
 
+    def test_pre_rename_config_is_read_with_a_warning(self):
+        muster.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
+        muster.LEGACY_CONFIG_PATH = Path(self.tmp.name) / "also-missing.toml"
+        muster.PRE_RENAME_CONFIG_PATH = Path(self.tmp.name) / "tsesh-config.toml"
+        muster.PRE_RENAME_CONFIG_PATH.write_text(
+            '[[sessions]]\nname = "old"\npath = "~/old"\n'
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            cfg = muster.load_config()
+        self.assertEqual([s.name for s in cfg.sessions], ["old"])
+        self.assertIn("reading", stderr.getvalue())
+        self.assertIn(str(muster.CONFIG_PATH), stderr.getvalue())
+
     def test_minimal_config(self):
-        tsesh.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
-        tsesh.CONFIG_PATH.write_text(
+        muster.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
+        muster.CONFIG_PATH.write_text(
             '[[sessions]]\nname = "notes"\npath = "~/notes"\nsplit = "vertical"\n'
         )
-        cfg = tsesh.load_config()
+        cfg = muster.load_config()
         self.assertEqual([s.name for s in cfg.sessions], ["notes"])
         self.assertEqual(cfg.find_max_depth, 2)
 
     def test_bad_value_names_the_file(self):
-        tsesh.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
-        tsesh.CONFIG_PATH.write_text("find_max_depth = -1\n")
-        with self.assertRaisesRegex(tsesh.ConfigError, "config.toml"):
-            tsesh.load_config()
+        muster.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
+        muster.CONFIG_PATH.write_text("find_max_depth = -1\n")
+        with self.assertRaisesRegex(muster.ConfigError, "config.toml"):
+            muster.load_config()
 
     def test_bad_second_session_names_the_file(self):
-        tsesh.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
-        tsesh.CONFIG_PATH.write_text(
+        muster.CONFIG_PATH = Path(self.tmp.name) / "config.toml"
+        muster.CONFIG_PATH.write_text(
             '[[sessions]]\nname = "a"\npath = "/tmp"\n'
             '[[sessions]]\nname = ""\npath = "/tmp"\n'
         )
-        with self.assertRaisesRegex(tsesh.ConfigError, "config.toml"):
-            tsesh.load_config()
+        with self.assertRaisesRegex(muster.ConfigError, "config.toml"):
+            muster.load_config()
 
 
 class PreviewEmptyPath(unittest.TestCase):
     def test_pathless_row_does_not_run_preview_command(self):
         calls = []
-        old = tsesh.os.execvp
-        tsesh.os.execvp = lambda *a: calls.append(a)
-        self.addCleanup(setattr, tsesh.os, "execvp", old)
+        old = muster.os.execvp
+        muster.os.execvp = lambda *a: calls.append(a)
+        self.addCleanup(setattr, muster.os, "execvp", old)
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            tsesh.preview("", "gone", "")
+            muster.preview("", "gone", "")
         self.assertEqual(calls, [])
         self.assertIn("session: gone", out.getvalue())
 
@@ -602,17 +626,17 @@ class PreviewCommand(unittest.TestCase):
         calls = []
         cfg = config(preview_command=command)
         for owner, attr, value in (
-            (tsesh.os, "execvp", lambda *a: calls.append(a)),
-            (tsesh, "load_config", lambda: cfg),
+            (muster.os, "execvp", lambda *a: calls.append(a)),
+            (muster, "load_config", lambda: cfg),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
-        tsesh.preview("/srv/a dir", "", "zoxide")
+        muster.preview("/srv/a dir", "", "zoxide")
         self.assertEqual(len(calls), 1)
         return calls[0]
 
     def test_default_command_runs_without_a_shell(self):
-        file, argv = self.preview_argv(tsesh.default_preview_command())
+        file, argv = self.preview_argv(muster.default_preview_command())
         self.assertEqual(argv[0], file)
         self.assertNotEqual(file, "sh")
         self.assertEqual(argv[-1], "/srv/a dir")
@@ -625,14 +649,14 @@ class PreviewCommand(unittest.TestCase):
 class AttachUsesSocket(unittest.TestCase):
     def test_attach_targets_the_isolated_server(self):
         argvs = []
-        old_run, old_last = tsesh.subprocess.run, tsesh.update_last
-        tsesh.subprocess.run = lambda argv, **kw: argvs.append(argv)
-        tsesh.update_last = lambda name: None
-        self.addCleanup(setattr, tsesh.subprocess, "run", old_run)
-        self.addCleanup(setattr, tsesh, "update_last", old_last)
-        env = {"TSESH_TMUX_SOCKET_PATH": "/tmp/x.sock"}
+        old_run, old_last = muster.subprocess.run, muster.update_last
+        muster.subprocess.run = lambda argv, **kw: argvs.append(argv)
+        muster.update_last = lambda name: None
+        self.addCleanup(setattr, muster.subprocess, "run", old_run)
+        self.addCleanup(setattr, muster, "update_last", old_last)
+        env = {"MUSTER_TMUX_SOCKET_PATH": "/tmp/x.sock"}
         with mock_env(env, remove=("TMUX",)):
-            tsesh.TmuxBackend().switch("work")
+            muster.TmuxBackend().switch("work")
         self.assertEqual(argvs[0][:3], ["tmux", "-S", "/tmp/x.sock"])
         self.assertIn("attach-session", argvs[0])
 
@@ -640,10 +664,10 @@ class AttachUsesSocket(unittest.TestCase):
 class Tildify(unittest.TestCase):
     def test_only_a_leading_home_component(self):
         home = str(Path.home())
-        self.assertEqual(tsesh.tildify(home), "~")
-        self.assertEqual(tsesh.tildify(home + "/x"), "~/x")
-        self.assertEqual(tsesh.tildify(home + "2/x"), home + "2/x")
-        self.assertEqual(tsesh.tildify("/srv" + home + "/x"), "/srv" + home + "/x")
+        self.assertEqual(muster.tildify(home), "~")
+        self.assertEqual(muster.tildify(home + "/x"), "~/x")
+        self.assertEqual(muster.tildify(home + "2/x"), home + "2/x")
+        self.assertEqual(muster.tildify("/srv" + home + "/x"), "/srv" + home + "/x")
 
 
 class TmuxErrorsAreReported(unittest.TestCase):
@@ -651,15 +675,15 @@ class TmuxErrorsAreReported(unittest.TestCase):
         def boom(*a, **kw):
             raise subprocess.CalledProcessError(1, ["tmux"], stderr="no such thing\n")
 
-        old, old_pause = tsesh.connect, tsesh.pause_for_error
-        tsesh.connect = boom
-        tsesh.pause_for_error = lambda: None
-        self.addCleanup(setattr, tsesh, "connect", old)
-        self.addCleanup(setattr, tsesh, "pause_for_error", old_pause)
+        old, old_pause = muster.connect, muster.pause_for_error
+        muster.connect = boom
+        muster.pause_for_error = lambda: None
+        self.addCleanup(setattr, muster, "connect", old)
+        self.addCleanup(setattr, muster, "pause_for_error", old_pause)
         # In-process: never pin this process to whatever server $TMUX names.
-        pin = unittest.mock.patch.object(tsesh, "pin_own_server", lambda: None)
+        pin = unittest.mock.patch.object(muster, "pin_own_server", lambda: None)
         with pin, contextlib.redirect_stderr(io.StringIO()) as err:
-            code = tsesh.main(["connect", "x"])
+            code = muster.main(["connect", "x"])
         self.assertEqual(code, 1)
         self.assertIn("no such thing", err.getvalue())
 
@@ -672,10 +696,10 @@ class FindPrunesBlacklist(unittest.TestCase):
         (home / "proj").mkdir()
         with (
             mock_env({"HOME": str(home)}),
-            unittest.mock.patch.object(tsesh.shutil, "which", return_value=None),
+            unittest.mock.patch.object(muster.shutil, "which", return_value=None),
         ):
             cfg = config(blacklist=frozenset({"Library"}))
-            found = tsesh.find_paths(cfg)
+            found = muster.find_paths(cfg)
         self.assertEqual(found, [str(home / "proj")])
 
     def test_blacklist_entry_is_literal_not_a_glob(self):
@@ -685,9 +709,9 @@ class FindPrunesBlacklist(unittest.TestCase):
             (home / name).mkdir()
         with (
             mock_env({"HOME": str(home)}),
-            unittest.mock.patch.object(tsesh.shutil, "which", return_value=None),
+            unittest.mock.patch.object(muster.shutil, "which", return_value=None),
         ):
-            found = tsesh.find_paths(config(blacklist=frozenset({"dev[0-9]"})))
+            found = muster.find_paths(config(blacklist=frozenset({"dev[0-9]"})))
         self.assertEqual(sorted(found), [str(home / "dev1"), str(home / "normal")])
 
 
@@ -696,34 +720,34 @@ class BuildEntries(unittest.TestCase):
 
     def setUp(self):
         configured = (
-            tsesh.SessionConfig(name="dotfiles", path="/tmp/dotfiles", startup="yazi"),
-            tsesh.SessionConfig(name="notes", path="/tmp/notes"),
+            muster.SessionConfig(name="dotfiles", path="/tmp/dotfiles", startup="yazi"),
+            muster.SessionConfig(name="notes", path="/tmp/notes"),
         )
         cfg = config(sessions=configured, find_max_depth=1)
         originals = (
-            tsesh.load_config,
-            tsesh.TmuxBackend.live_sessions,
-            tsesh.zoxide_paths,
+            muster.load_config,
+            muster.TmuxBackend.live_sessions,
+            muster.zoxide_paths,
         )
 
         def restore():
             (
-                tsesh.load_config,
-                tsesh.TmuxBackend.live_sessions,
-                tsesh.zoxide_paths,
+                muster.load_config,
+                muster.TmuxBackend.live_sessions,
+                muster.zoxide_paths,
             ) = originals
 
         self.addCleanup(restore)
-        tsesh.load_config = lambda: cfg
-        tsesh.TmuxBackend.live_sessions = lambda self: {
+        muster.load_config = lambda: cfg
+        muster.TmuxBackend.live_sessions = lambda self: {
             "zed": State.crashed,
             "notes": State.blocked,
             "alpha": None,
         }
-        tsesh.zoxide_paths = list
+        muster.zoxide_paths = list
 
     def test_all_mode(self):
-        entries = tsesh.build_entries("all")
+        entries = muster.build_entries("all")
         names = [e.name for e in entries]
         self.assertEqual(names, ["dotfiles", "notes", "alpha", "zed"])
         by_name = {e.name: e for e in entries}
@@ -738,27 +762,27 @@ class BuildEntries(unittest.TestCase):
         )
 
     def test_live_sessions_sort_by_activity_pins_keep_config_order(self):
-        live = tsesh.LiveSessions()
+        live = muster.LiveSessions()
         for name, when in (("zed", 300), ("notes", 100), ("alpha", 200)):
             live[name] = None
             live.activity[name] = when
-        names = [e.name for e in tsesh.build_entries("sessions", live)]
+        names = [e.name for e in muster.build_entries("sessions", live)]
         # pinned (config order) first, then live by last activity, newest first
         self.assertEqual(names, ["dotfiles", "notes", "zed", "alpha"])
 
     def test_sessions_mode_is_pinned_then_live(self):
         self.assertEqual(
-            [e.name for e in tsesh.build_entries("sessions")],
+            [e.name for e in muster.build_entries("sessions")],
             ["dotfiles", "notes", "alpha", "zed"],
         )
 
     def test_modes_are_all_sessions_find_agents(self):
-        self.assertEqual(tsesh.MODES, ["all", "sessions", "find", "agents"])
+        self.assertEqual(muster.MODES, ["all", "sessions", "find", "agents"])
 
 
 class PickerKeys(unittest.TestCase):
     def test_binds_follow_the_keymap(self):
-        cmd = tsesh._fzf_command("all")
+        cmd = muster._fzf_command("all")
         spec = " ".join(a for i, a in enumerate(cmd) if cmd[i - 1] == "--bind")
         binds = set(re.findall(r"(?:^|[\s,])([a-z-]+):", spec))
         self.assertTrue(
@@ -773,12 +797,12 @@ class LiveTmux(unittest.TestCase):
     """live_sessions against a real, isolated tmux server."""
 
     def setUp(self):
-        self.socket = f"tsesh-test-{os.getpid()}-{self._testMethodName[-24:]}"
-        os.environ["TSESH_TMUX_SOCKET_NAME"] = self.socket
-        self.addCleanup(os.environ.pop, "TSESH_TMUX_SOCKET_NAME", None)
+        self.socket = f"muster-test-{os.getpid()}-{self._testMethodName[-24:]}"
+        os.environ["MUSTER_TMUX_SOCKET_NAME"] = self.socket
+        self.addCleanup(os.environ.pop, "MUSTER_TMUX_SOCKET_NAME", None)
         # main() pins the server it resolved; do not leak that pin.
         pins = unittest.mock.patch.multiple(
-            tsesh, PINNED_SOCKET=None, START_SOCKET=None
+            muster, PINNED_SOCKET=None, START_SOCKET=None
         )
         pins.start()
         self.addCleanup(pins.stop)
@@ -803,49 +827,49 @@ class LiveTmux(unittest.TestCase):
     def test_reads_session_program_state(self):
         for name, raw in (("busy", "blocked"), ("odd", "bogus"), ("quiet", "idle")):
             self.tmux("set-option", "-t", name, "@test_program_state", raw)
-        live = tsesh.TmuxBackend().live_sessions()
+        live = muster.TmuxBackend().live_sessions()
         self.assertEqual(live["busy"], State.blocked)
         self.assertIsNone(live["odd"])
         self.assertIsNone(live["quiet"])
 
     def test_maps_every_osc_7501_state(self):
         for raw in ("blocked", "error", "working", "done"):
-            self.assertEqual(tsesh.AgentState.parse(raw), State[raw])
-        self.assertIsNone(tsesh.AgentState.parse("idle"))
-        self.assertIsNone(tsesh.AgentState.parse(""))
+            self.assertEqual(muster.AgentState.parse(raw), State[raw])
+        self.assertIsNone(muster.AgentState.parse("idle"))
+        self.assertIsNone(muster.AgentState.parse(""))
 
     def test_parser_rejects_murmur_only_and_bogus_states(self):
         for raw in ("crashed", "waiting", "bogus", "Blocked", " blocked"):
-            self.assertIsNone(tsesh.AgentState.parse(raw), raw)
+            self.assertIsNone(muster.AgentState.parse(raw), raw)
 
     def sessions(self):
-        return sorted(tsesh.TmuxBackend().live_sessions())
+        return sorted(muster.TmuxBackend().live_sessions())
 
     def session_id(self, name):
         rows = [
-            tsesh.Entry.from_fzf_row(e.to_fzf_row())
-            for e in tsesh.build_entries("sessions")
+            muster.Entry.from_fzf_row(e.to_fzf_row())
+            for e in muster.build_entries("sessions")
         ]
         return next(r["session_id"] for r in rows if r["session_name"] == name)
 
     def test_kill_removes_a_live_session_row(self):
-        with unittest.mock.patch.object(tsesh, "load_config", config):
+        with unittest.mock.patch.object(muster, "load_config", config):
             sid = self.session_id("quiet")
-        self.assertEqual(tsesh.main(["kill", "--kind=tmux", f"--session-id={sid}"]), 0)
+        self.assertEqual(muster.main(["kill", "--kind=tmux", f"--session-id={sid}"]), 0)
         self.assertEqual(self.sessions(), ["busy", "odd"])
 
     def test_kill_ignores_rows_without_a_live_session_id(self):
         self.tmux("new-session", "-d", "-s", "gone")
-        with unittest.mock.patch.object(tsesh, "load_config", config):
+        with unittest.mock.patch.object(muster, "load_config", config):
             gone = self.session_id("gone")
         self.tmux("kill-session", "-t", gone)
         for sid in ("", gone, "quiet", "=quiet", "$x"):
-            tsesh.main(["kill", "--kind=tmux", f"--session-id={sid}"])
+            muster.main(["kill", "--kind=tmux", f"--session-id={sid}"])
         # Only a session row's id counts, whatever field it came from.
-        with unittest.mock.patch.object(tsesh, "load_config", config):
+        with unittest.mock.patch.object(muster, "load_config", config):
             quiet = self.session_id("quiet")
         for kind in ("agent", "zoxide", "find", ""):
-            tsesh.main(["kill", f"--kind={kind}", f"--session-id={quiet}"])
+            muster.main(["kill", f"--kind={kind}", f"--session-id={quiet}"])
         self.assertEqual(self.sessions(), ["busy", "odd", "quiet"])
 
     def test_kill_refuses_the_clients_current_session_with_a_message(self):
@@ -879,11 +903,11 @@ class LiveTmux(unittest.TestCase):
 
         client = (support.wait_until(first_client) or [""])[0]
         self.assertTrue(client)
-        with unittest.mock.patch.object(tsesh, "load_config", config):
+        with unittest.mock.patch.object(muster, "load_config", config):
             busy, quiet = self.session_id("busy"), self.session_id("quiet")
-        tsesh.main(["kill", "--kind=tmux", f"--session-id={busy}", "--client", client])
+        muster.main(["kill", "--kind=tmux", f"--session-id={busy}", "--client", client])
         self.assertIn("busy", self.sessions())
-        tsesh.main(["kill", "--kind=tmux", f"--session-id={quiet}", "--client", client])
+        muster.main(["kill", "--kind=tmux", f"--session-id={quiet}", "--client", client])
         self.assertNotIn("quiet", self.sessions())
         shown = subprocess.run(
             ["tmux", "-L", self.socket, "show-messages", "-t", client],
@@ -896,7 +920,7 @@ class LiveTmux(unittest.TestCase):
     def test_list_prompt_selects_the_view(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            tsesh.main(["list", "--prompt", tsesh.prompt_text("sessions")])
+            muster.main(["list", "--prompt", muster.prompt_text("sessions")])
         self.assertIn("busy", buf.getvalue())
         self.assertNotIn("\tfind\t", buf.getvalue())
 
@@ -907,21 +931,21 @@ class LiveTmux(unittest.TestCase):
         for env, expect in (({"TMUX": "x"}, 1), ({}, 0)):
             with (
                 mock_env(env, remove=() if env else ("TMUX",)),
-                unittest.mock.patch.object(tsesh, "LAST_FILE", missing),
+                unittest.mock.patch.object(muster, "LAST_FILE", missing),
                 unittest.mock.patch.object(
-                    tsesh.TmuxBackend, "last_candidates", lambda s: []
+                    muster.TmuxBackend, "last_candidates", lambda s: []
                 ),
-                unittest.mock.patch.object(tsesh, "tmux_cmd") as cmd,
+                unittest.mock.patch.object(muster, "tmux_cmd") as cmd,
             ):
-                self.assertEqual(tsesh.main(["last"]), 0)
+                self.assertEqual(muster.main(["last"]), 0)
             msgs = [c for c in cmd.call_args_list if c.args[:1] == ("display-message",)]
             self.assertEqual(len(msgs), expect)
             if expect:
                 self.assertIn("no previous session", msgs[0].args[1])
 
     def test_no_server_is_no_state(self):
-        os.environ["TSESH_TMUX_SOCKET_NAME"] = f"{self.socket}-absent"
-        self.assertEqual(tsesh.TmuxBackend().live_sessions(), {})
+        os.environ["MUSTER_TMUX_SOCKET_NAME"] = f"{self.socket}-absent"
+        self.assertEqual(muster.TmuxBackend().live_sessions(), {})
 
 
 @support.live("tmux")
@@ -930,15 +954,15 @@ class CreateWithDefaultBaseIndex(unittest.TestCase):
 
     def setUp(self):
         self.sock = Path(tempfile.mkdtemp()) / "s"
-        os.environ["TSESH_TMUX_SOCKET_PATH"] = str(self.sock)
-        self.addCleanup(os.environ.pop, "TSESH_TMUX_SOCKET_PATH", None)
+        os.environ["MUSTER_TMUX_SOCKET_PATH"] = str(self.sock)
+        self.addCleanup(os.environ.pop, "MUSTER_TMUX_SOCKET_PATH", None)
         self.addCleanup(shutil.rmtree, self.sock.parent, True)
         self.addCleanup(support.kill_server, ["tmux", "-S", str(self.sock)])
         # Start the server here with no config so base-index stays 0.
         self.tmux("new-session", "-d", "-s", "keep")
-        old = tsesh.start_server_in_own_scope
-        tsesh.start_server_in_own_scope = lambda args: False
-        self.addCleanup(setattr, tsesh, "start_server_in_own_scope", old)
+        old = muster.start_server_in_own_scope
+        muster.start_server_in_own_scope = lambda args: False
+        self.addCleanup(setattr, muster, "start_server_in_own_scope", old)
 
     def tmux(self, *args):
         return subprocess.run(
@@ -949,7 +973,7 @@ class CreateWithDefaultBaseIndex(unittest.TestCase):
         )
 
     def test_startup_and_split_reach_the_new_pane(self):
-        tsesh.TmuxBackend().create("work", "/tmp", "echo hi", "vertical")
+        muster.TmuxBackend().create("work", "/tmp", "echo hi", "vertical")
         panes = self.tmux("list-panes", "-t", "=work", "-F", "#{pane_index}")
         self.assertEqual(len(panes.stdout.split()), 2)
 
@@ -982,8 +1006,8 @@ class KillInPopup(unittest.TestCase):
         )
         self.env = dict(
             os.environ,
-            TSESH_TMUX_SOCKET_PATH=str(tmp / "s"),
-            TSESH_CONFIG=str(config),
+            MUSTER_TMUX_SOCKET_PATH=str(tmp / "s"),
+            MUSTER_CONFIG=str(config),
             XDG_STATE_HOME=str(tmp / "state"),
             TERM="xterm-256color",
         )
@@ -1015,7 +1039,7 @@ class KillInPopup(unittest.TestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        # tsesh drops FZF_DEFAULT_OPTS, so a shim adds the --listen we drive.
+        # muster drops FZF_DEFAULT_OPTS, so a shim adds the --listen we drive.
         shim = tmp / "bin" / "fzf"
         shim.parent.mkdir()
         shim.write_text(
@@ -1037,7 +1061,7 @@ class KillInPopup(unittest.TestCase):
                 "85%",
                 "-e",
                 f"PATH={shim.parent}{os.pathsep}{os.environ['PATH']}",
-                f"{shlex_quote(str(TSESH))} pick-and-connect --mode sessions"
+                f"{shlex_quote(str(MUSTER))} pick-and-connect --mode sessions"
                 f" --client {shlex_quote(self.client)}",
             ],
             env=self.env,
@@ -1080,8 +1104,8 @@ class KillInPopup(unittest.TestCase):
     @staticmethod
     def kind_and_name(text):
         try:
-            row = tsesh.Entry.from_fzf_row(text)
-        except tsesh.ConfigError:
+            row = muster.Entry.from_fzf_row(text)
+        except muster.ConfigError:
             return None
         return row["kind"], row["session_name"]
 
@@ -1138,14 +1162,14 @@ class NameCollision(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()).resolve()
         self.sock = self.tmp / "s"
-        os.environ["TSESH_TMUX_SOCKET_PATH"] = str(self.sock)
-        self.addCleanup(os.environ.pop, "TSESH_TMUX_SOCKET_PATH", None)
+        os.environ["MUSTER_TMUX_SOCKET_PATH"] = str(self.sock)
+        self.addCleanup(os.environ.pop, "MUSTER_TMUX_SOCKET_PATH", None)
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.addCleanup(self._kill)
         self.run_tmux("new-session", "-d", "-s", "keep")
         for owner, attr, value in (
-            (tsesh, "start_server_in_own_scope", lambda args: False),
-            (tsesh.TmuxBackend, "switch", lambda self, name, target=None: None),
+            (muster, "start_server_in_own_scope", lambda args: False),
+            (muster.TmuxBackend, "switch", lambda self, name, target=None: None),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
@@ -1165,12 +1189,12 @@ class NameCollision(unittest.TestCase):
         a, b = self.tmp / "a.b", self.tmp / "a_b"
         a.mkdir()
         b.mkdir()
-        tsesh.connect(str(a))
-        tsesh.connect(str(b))
+        muster.connect(str(a))
+        muster.connect(str(b))
         paths = self.run_tmux("list-sessions", "-F", "#{session_path}").stdout.split()
         self.assertIn(str(a), paths)
         self.assertIn(str(b), paths)
-        tsesh.connect(str(a))  # same dir again reuses its session
+        muster.connect(str(a))  # same dir again reuses its session
         names = self.run_tmux("list-sessions", "-F", "#{session_name}").stdout.split()
         self.assertEqual(len(names), 3, names)
 
@@ -1202,18 +1226,18 @@ class NameCollision(unittest.TestCase):
         a, b = self.tmp / "a.b", self.tmp / "a_b"
         a.mkdir()
         b.mkdir()
-        tsesh.connect(str(a))
-        tsesh.connect(str(b))
-        base = tsesh.session_name_for_path(str(a))
+        muster.connect(str(a))
+        muster.connect(str(b))
+        base = muster.session_name_for_path(str(a))
         self.run_tmux("kill-session", "-t", f"={base}")
-        tsesh.connect(str(b))
+        muster.connect(str(b))
         self.assertEqual(self.session_paths().count(str(b)), 1, self.sessions())
 
     def test_path_with_newline_reuses_its_session(self):
         d = self.tmp / "double\nline"
         d.mkdir()
-        tsesh.connect(str(d))
-        tsesh.connect(str(d))
+        muster.connect(str(d))
+        muster.connect(str(d))
         self.assertEqual(self.session_paths().count(str(d)), 1, self.sessions())
 
     def pick_find_row(self, home, target):
@@ -1231,16 +1255,16 @@ class NameCollision(unittest.TestCase):
             "sys.exit(1)\n"
         )
         shim.chmod(0o755)
-        old_load = tsesh.load_config
-        tsesh.load_config = lambda: config(blacklist=frozenset())
-        self.addCleanup(setattr, tsesh, "load_config", old_load)
+        old_load = muster.load_config
+        muster.load_config = lambda: config(blacklist=frozenset())
+        self.addCleanup(setattr, muster, "load_config", old_load)
         env = {
             "HOME": str(home),
             "PATH": f"{shim_dir}:{os.environ['PATH']}",
             "SHIM_PICK": str(target),
         }
         with mock_env(env):
-            self.assertEqual(tsesh.pick_and_connect("find"), 0)
+            self.assertEqual(muster.pick_and_connect("find"), 0)
 
     def test_picker_rows_for_colliding_dirs_get_distinct_sessions(self):
         home = self.tmp / "home"
@@ -1258,10 +1282,10 @@ class NameCollision(unittest.TestCase):
         cr.mkdir()
         lf.mkdir()
         self.run_tmux("new-session", "-d", "-s", "double-line", "-c", str(cr))
-        tsesh.connect(str(lf))
+        muster.connect(str(lf))
         self.assertIn(str(lf), self.session_paths())
-        tsesh.connect(str(cr))
-        tsesh.connect(str(cr))
+        muster.connect(str(cr))
+        muster.connect(str(cr))
         self.assertEqual(self.session_paths().count(str(cr)), 1)
 
     def test_retargeted_symlink_does_not_alias_the_old_session(self):
@@ -1271,10 +1295,10 @@ class NameCollision(unittest.TestCase):
         new.mkdir()
         link = home / "current"
         link.symlink_to(old)
-        tsesh.connect(str(link))
+        muster.connect(str(link))
         link.unlink()
         link.symlink_to(new)
-        tsesh.connect(str(new))
+        muster.connect(str(new))
         self.assertIn(str(new), self.session_paths())
         self.pick_find_row(home, old)  # via the picker: old gets its session
         self.assertEqual(self.session_paths().count(str(old)), 1)
@@ -1307,7 +1331,7 @@ class NameCollision(unittest.TestCase):
             dirs.append(str(d))
         for _ in range(2):  # the second pass must reuse, not create
             for d in dirs:
-                tsesh.connect(d)
+                muster.connect(d)
         paths = self.session_paths()
         for d in dirs:
             self.assertEqual(paths.count(d), 1, (d, paths))
@@ -1331,14 +1355,14 @@ class NameCollision(unittest.TestCase):
             self.assertEqual(paths.count(d), 1, (d, paths))
         self.assertEqual(len(paths), len(dirs) + 1, paths)
 
-    def test_session_made_through_a_symlink_by_older_tsesh_is_reused(self):
+    def test_session_made_through_a_symlink_by_older_muster_is_reused(self):
         home = self.tmp / "home"
         work, link = home / "workspace", home / "current"
         work.mkdir(parents=True)
         link.symlink_to(work)
         self.run_tmux("new-session", "-d", "-s", "workspace", "-c", str(link))
-        tsesh.connect(str(link))
-        tsesh.connect(str(link))
+        muster.connect(str(link))
+        muster.connect(str(link))
         self.assertEqual(len(self.session_paths()), 2, self.session_paths())
 
     def test_symlink_to_a_directory_named_like_a_format_stays_literal(self):
@@ -1348,7 +1372,7 @@ class NameCollision(unittest.TestCase):
         (home / "proj-3.8").mkdir()
         link = home / "current"
         link.symlink_to(literal)
-        tsesh.connect(str(link))
+        muster.connect(str(link))
         self.assertIn(str(literal), self.session_paths())
         ids = self.tmux_bytes("list-sessions", "-F", "#{session_id}").split()
 
@@ -1374,12 +1398,12 @@ class NameCollision(unittest.TestCase):
         # Session "$0" at d gets id $N (N>0); id $0 is the "keep" session.
         self.run_tmux("new-session", "-d", "-s", "$0", "-c", str(d))
         switched = []
-        old = tsesh.TmuxBackend.switch
-        tsesh.TmuxBackend.switch = lambda self, name, target=None: switched.append(
+        old = muster.TmuxBackend.switch
+        muster.TmuxBackend.switch = lambda self, name, target=None: switched.append(
             (name, target)
         )
-        self.addCleanup(setattr, tsesh.TmuxBackend, "switch", old)
-        tsesh.connect(str(d))
+        self.addCleanup(setattr, muster.TmuxBackend, "switch", old)
+        muster.connect(str(d))
         self.assertEqual(len(switched), 1)
         name, target = switched[0]
         resolved = self.tmux_bytes(
@@ -1439,9 +1463,9 @@ class FakeServer:
             ("start_server_in_own_scope", self.scope),
             ("tmux_cmd", self.tmux_cmd),
         ):
-            old = getattr(tsesh, name)
-            setattr(tsesh, name, fake)
-            testcase.addCleanup(setattr, tsesh, name, old)
+            old = getattr(muster, name)
+            setattr(muster, name, fake)
+            testcase.addCleanup(setattr, muster, name, old)
         return self
 
     def verbs(self):
@@ -1453,7 +1477,7 @@ class ServerStartRestore(unittest.TestCase):
 
     def test_restored_session_is_not_created(self):
         fake = FakeServer(restores={"work"}).patched(self)
-        tsesh.TmuxBackend().create("work", "/", "make")
+        muster.TmuxBackend().create("work", "/", "make")
         self.assertEqual(fake.sessions, {"work"})
         self.assertNotIn("new-session", fake.verbs())
         self.assertNotIn("send-keys", fake.verbs())
@@ -1461,22 +1485,22 @@ class ServerStartRestore(unittest.TestCase):
     def test_connect_switches_to_restored_session(self):
         fake = FakeServer(restores={"work"}).patched(self)
         switched = []
-        old = tsesh.TmuxBackend.switch
-        tsesh.TmuxBackend.switch = lambda self, name: switched.append(name)
-        self.addCleanup(setattr, tsesh.TmuxBackend, "switch", old)
-        self.assertEqual(tsesh.connect_resolved("work", "/", None), 0)
+        old = muster.TmuxBackend.switch
+        muster.TmuxBackend.switch = lambda self, name: switched.append(name)
+        self.addCleanup(setattr, muster.TmuxBackend, "switch", old)
+        self.assertEqual(muster.connect_resolved("work", "/", None), 0)
         self.assertEqual(switched, ["work"])
         self.assertNotIn("new-session", fake.verbs())
 
     def test_other_session_is_created_after_restore(self):
         fake = FakeServer(restores={"work"}).patched(self)
-        tsesh.TmuxBackend().create("fresh", "/", None)
+        muster.TmuxBackend().create("fresh", "/", None)
         self.assertEqual(fake.sessions, {"work", "fresh"})
         self.assertEqual(fake.verbs().count("new-session"), 1)
 
     def test_nothing_to_restore_still_creates_in_scope(self):
         fake = FakeServer().patched(self)
-        tsesh.TmuxBackend().create("fresh", "/", None)
+        muster.TmuxBackend().create("fresh", "/", None)
         self.assertEqual(fake.sessions, {"fresh"})
         self.assertEqual(
             [c[:2] for c in fake.calls if c[0] == "scope"],
@@ -1485,13 +1509,13 @@ class ServerStartRestore(unittest.TestCase):
 
     def test_without_scope_falls_back_to_plain_tmux(self):
         fake = FakeServer(scoped=False).patched(self)
-        tsesh.TmuxBackend().create("fresh", "/", None)
+        muster.TmuxBackend().create("fresh", "/", None)
         self.assertEqual(fake.sessions, {"fresh"})
 
     def test_running_server_is_not_restarted(self):
         fake = FakeServer().patched(self)
         fake.running, fake.sessions = True, {"a"}
-        tsesh.TmuxBackend().create("b", "/", None)
+        muster.TmuxBackend().create("b", "/", None)
         self.assertEqual(fake.sessions, {"a", "b"})
         self.assertFalse([c for c in fake.calls if c[0] == "scope"])
 
@@ -1507,24 +1531,24 @@ class PickerStartsServer(unittest.TestCase):
             listed.append(sorted(fake.sessions))
             return dict.fromkeys(listed[-1])
 
-        old = tsesh.TmuxBackend.snapshot
-        tsesh.TmuxBackend.snapshot = snapshot
-        self.addCleanup(setattr, tsesh.TmuxBackend, "snapshot", old)
-        old_load = tsesh.load_config
-        tsesh.load_config = lambda: config()
-        self.addCleanup(setattr, tsesh, "load_config", old_load)
-        old_run = tsesh.subprocess.run
-        tsesh.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 1)
-        self.addCleanup(setattr, tsesh.subprocess, "run", old_run)
+        old = muster.TmuxBackend.snapshot
+        muster.TmuxBackend.snapshot = snapshot
+        self.addCleanup(setattr, muster.TmuxBackend, "snapshot", old)
+        old_load = muster.load_config
+        muster.load_config = lambda: config()
+        self.addCleanup(setattr, muster, "load_config", old_load)
+        old_run = muster.subprocess.run
+        muster.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 1)
+        self.addCleanup(setattr, muster.subprocess, "run", old_run)
 
-        tsesh.pick_and_connect("sessions")
+        muster.pick_and_connect("sessions")
         self.assertEqual(fake.calls[0], ("scope", "start-server"))
         self.assertEqual(listed, [["work"]])
 
     def test_running_server_is_left_alone(self):
         fake = FakeServer().patched(self)
         fake.running = True
-        tsesh.TmuxBackend().ensure_server()
+        muster.TmuxBackend().ensure_server()
         self.assertEqual(fake.calls, [])
 
 
@@ -1534,26 +1558,26 @@ class PickerListsOnce(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         sock = tmp / "s"
-        os.environ["TSESH_TMUX_SOCKET_PATH"] = str(sock)
-        self.addCleanup(os.environ.pop, "TSESH_TMUX_SOCKET_PATH", None)
+        os.environ["MUSTER_TMUX_SOCKET_PATH"] = str(sock)
+        self.addCleanup(os.environ.pop, "MUSTER_TMUX_SOCKET_PATH", None)
         tmux = ["tmux", "-f", "/dev/null", "-S", str(sock)]
         self.addCleanup(support.kill_server, tmux)
         subprocess.run([*tmux, "new-session", "-d", "-s", "x"], check=True)
         calls = []
-        real = tsesh.tmux_cmd
+        real = muster.tmux_cmd
 
         def spy(*args, **kw):
             calls.append(args)
             return real(*args, **kw)
 
         for owner, attr, value in (
-            (tsesh, "tmux_cmd", spy),
-            (tsesh, "load_config", lambda: config()),
-            (tsesh, "_fzf_command", lambda mode, query="", **kw: ["true"]),
+            (muster, "tmux_cmd", spy),
+            (muster, "load_config", lambda: config()),
+            (muster, "_fzf_command", lambda mode, query="", **kw: ["true"]),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
-        tsesh.fzf("sessions")
+        muster.fzf("sessions")
         listings = [c for c in calls if c[0] == "list-sessions"]
         self.assertEqual(len(listings), 1, calls)
         # Sessions and windows come from that one call.
@@ -1566,23 +1590,23 @@ class PlainTmuxNoRestore(unittest.TestCase):
     """Real tmux has no snapshot: start-server exits, create still works."""
 
     def setUp(self):
-        self.socket = f"tsesh-plain-{os.getpid()}"
-        saved_path = os.environ.pop("TSESH_TMUX_SOCKET_PATH", None)
+        self.socket = f"muster-plain-{os.getpid()}"
+        saved_path = os.environ.pop("MUSTER_TMUX_SOCKET_PATH", None)
         if saved_path is not None:
             self.addCleanup(
-                os.environ.__setitem__, "TSESH_TMUX_SOCKET_PATH", saved_path
+                os.environ.__setitem__, "MUSTER_TMUX_SOCKET_PATH", saved_path
             )
-        os.environ["TSESH_TMUX_SOCKET_NAME"] = self.socket
-        self.addCleanup(os.environ.pop, "TSESH_TMUX_SOCKET_NAME", None)
+        os.environ["MUSTER_TMUX_SOCKET_NAME"] = self.socket
+        self.addCleanup(os.environ.pop, "MUSTER_TMUX_SOCKET_NAME", None)
         self.addCleanup(support.kill_server, ["tmux", "-L", self.socket])
 
     def test_ensure_server_leaves_no_sessions(self):
-        tsesh.TmuxBackend().ensure_server()
-        self.assertEqual(tsesh.TmuxBackend().live_sessions(), {})
+        muster.TmuxBackend().ensure_server()
+        self.assertEqual(muster.TmuxBackend().live_sessions(), {})
 
     def test_create_makes_the_session(self):
-        tsesh.TmuxBackend().create("first", "/", None)
-        self.assertEqual(list(tsesh.TmuxBackend().live_sessions()), ["first"])
+        muster.TmuxBackend().create("first", "/", None)
+        self.assertEqual(list(muster.TmuxBackend().live_sessions()), ["first"])
 
 
 class UserManagerCgroup(unittest.TestCase):
@@ -1597,11 +1621,11 @@ class UserManagerCgroup(unittest.TestCase):
             "0::/user.slice/user-1000.slice/user@1000.service"
             "/app.slice/sway-foot-server.service\n"
         )
-        self.assertTrue(tsesh.in_user_manager(cgroup))
+        self.assertTrue(muster.in_user_manager(cgroup))
 
     def test_login_session_scope(self):
         cgroup = "0::/user.slice/user-1000.slice/session-3.scope\n"
-        self.assertFalse(tsesh.in_user_manager(cgroup))
+        self.assertFalse(muster.in_user_manager(cgroup))
 
     def test_hybrid_host_reads_systemd_hierarchy(self):
         cgroup = (
@@ -1610,14 +1634,14 @@ class UserManagerCgroup(unittest.TestCase):
             "0::/user.slice/user-1000.slice/user@1000.service\n"
         )
         self.assertEqual(
-            tsesh.systemd_cgroup(cgroup), "/user.slice/user-1000.slice/session-3.scope"
+            muster.systemd_cgroup(cgroup), "/user.slice/user-1000.slice/session-3.scope"
         )
-        self.assertFalse(tsesh.in_user_manager(cgroup))
+        self.assertFalse(muster.in_user_manager(cgroup))
 
 
 def own_cgroup() -> str:
     try:
-        return tsesh.systemd_cgroup(Path("/proc/self/cgroup").read_text())
+        return muster.systemd_cgroup(Path("/proc/self/cgroup").read_text())
     except OSError:
         return ""
 
@@ -1626,40 +1650,40 @@ def own_cgroup() -> str:
 @unittest.skipUnless(shutil.which("systemd-run"), "needs systemd-run")
 @unittest.skipUnless("/user@" in own_cgroup(), "needs to run under a user@ unit")
 class ServerScope(unittest.TestCase):
-    """A server tsesh starts must not share its parent unit's cgroup.
+    """A server muster starts must not share its parent unit's cgroup.
 
-    Otherwise stopping the unit tsesh ran under (foot --server) kills it.
+    Otherwise stopping the unit muster ran under (foot --server) kills it.
     """
 
     def setUp(self):
-        self.socket = f"tsesh-scope-{os.getpid()}"
-        saved_path = os.environ.pop("TSESH_TMUX_SOCKET_PATH", None)
+        self.socket = f"muster-scope-{os.getpid()}"
+        saved_path = os.environ.pop("MUSTER_TMUX_SOCKET_PATH", None)
         if saved_path is not None:
             self.addCleanup(
-                os.environ.__setitem__, "TSESH_TMUX_SOCKET_PATH", saved_path
+                os.environ.__setitem__, "MUSTER_TMUX_SOCKET_PATH", saved_path
             )
-        os.environ["TSESH_TMUX_SOCKET_NAME"] = self.socket
-        self.addCleanup(os.environ.pop, "TSESH_TMUX_SOCKET_NAME", None)
+        os.environ["MUSTER_TMUX_SOCKET_NAME"] = self.socket
+        self.addCleanup(os.environ.pop, "MUSTER_TMUX_SOCKET_NAME", None)
         self.addCleanup(support.kill_server, ["tmux", "-L", self.socket])
 
     def server_cgroup(self) -> str:
-        pid = tsesh.tmux_cmd("display-message", "-p", "#{pid}").stdout.strip()
-        return tsesh.systemd_cgroup(Path(f"/proc/{pid}/cgroup").read_text())
+        pid = muster.tmux_cmd("display-message", "-p", "#{pid}").stdout.strip()
+        return muster.systemd_cgroup(Path(f"/proc/{pid}/cgroup").read_text())
 
     def test_new_server_gets_its_own_scope(self):
-        tsesh.TmuxBackend().create("first", "/", None)
+        muster.TmuxBackend().create("first", "/", None)
         cgroup = self.server_cgroup()
         self.assertNotEqual(cgroup, own_cgroup())
         self.assertRegex(cgroup, r"/run-[^/]+\.scope$")
 
     def test_second_session_joins_running_server(self):
-        tsesh.TmuxBackend().create("first", "/", None)
-        tsesh.TmuxBackend().create("second", "/", None)
-        self.assertEqual(list(tsesh.TmuxBackend().live_sessions()), ["first", "second"])
+        muster.TmuxBackend().create("first", "/", None)
+        muster.TmuxBackend().create("second", "/", None)
+        self.assertEqual(list(muster.TmuxBackend().live_sessions()), ["first", "second"])
 
     def test_dollar_in_name_reaches_tmux_verbatim(self):
-        tsesh.TmuxBackend().create("literal-${USER}", "/", None)
-        self.assertEqual(list(tsesh.TmuxBackend().live_sessions()), ["literal-${USER}"])
+        muster.TmuxBackend().create("literal-${USER}", "/", None)
+        self.assertEqual(list(muster.TmuxBackend().live_sessions()), ["literal-${USER}"])
 
 
 FAKE_MURMUR = """#!/usr/bin/env python3
@@ -1684,7 +1708,7 @@ if args[:1] == ["jump"]:
 
 
 def murmur_panes():
-    snapshot, _ = tsesh.murmur_snapshot()
+    snapshot, _ = muster.murmur_snapshot()
     return snapshot.panes if snapshot else None
 
 
@@ -1720,21 +1744,21 @@ class ViewCache(unittest.TestCase):
         self.path = Path(tempfile.mkdtemp()) / "views" / "all.json"
         self.addCleanup(shutil.rmtree, self.path.parent.parent, True)
         self.row = "\t".join(["text", "tmux", "notes"] + [""] * 9)
-        view = tsesh.View([], "head", "prompt> ")
-        tsesh.write_view_cache(self.path, "sessions", view, [self.row])
+        view = muster.View([], "head", "prompt> ")
+        muster.write_view_cache(self.path, "sessions", view, [self.row])
 
     def doc(self):
         return json.loads(self.path.read_text())
 
     def test_round_trip(self):
-        cached = tsesh.read_view_cache(self.path)
+        cached = muster.read_view_cache(self.path)
         self.assertEqual(
-            cached, tsesh.CachedView("sessions", "head", "prompt> ", [self.row])
+            cached, muster.CachedView("sessions", "head", "prompt> ", [self.row])
         )
 
     def test_rejected(self):
         for change in (
-            {"version": "0.0.1"},  # rows laid out by another tsesh
+            {"version": "0.0.1"},  # rows laid out by another muster
             {"mode": "bogus"},
             {"header": 3},
             {"rows": ["too\tfew"]},
@@ -1742,9 +1766,9 @@ class ViewCache(unittest.TestCase):
         ):
             with self.subTest(change=change):
                 self.path.write_text(json.dumps({**self.doc(), **change}))
-                self.assertIsNone(tsesh.read_view_cache(self.path))
+                self.assertIsNone(muster.read_view_cache(self.path))
         self.path.unlink()
-        self.assertIsNone(tsesh.read_view_cache(self.path))
+        self.assertIsNone(muster.read_view_cache(self.path))
 
 
 class CachedHandover(unittest.TestCase):
@@ -1756,17 +1780,17 @@ class CachedHandover(unittest.TestCase):
         def build_fresh(mode, directory, cache_path, client):
             if switch_first:
                 (directory / "switched").touch()
-            return tsesh.Fresh([])
+            return muster.Fresh([])
 
         for owner, attr, value in (
-            (tsesh, "build_fresh", build_fresh),
-            (tsesh, "fzf_post", lambda sock, action, proc: posted.append(action)),
-            (tsesh, "_fzf_command", lambda mode, query="", **kw: ["true"]),
+            (muster, "build_fresh", build_fresh),
+            (muster, "fzf_post", lambda sock, action, proc: posted.append(action)),
+            (muster, "_fzf_command", lambda mode, query="", **kw: ["true"]),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
-        cached = tsesh.CachedView("sessions", "head", "prompt> ", [])
-        tsesh.run_fzf("sessions", "", capture=True, cached=cached)
+        cached = muster.CachedView("sessions", "head", "prompt> ", [])
+        muster.run_fzf("sessions", "", capture=True, cached=cached)
         return posted
 
     def test_fresh_rows_are_posted(self):
@@ -1777,17 +1801,17 @@ class CachedHandover(unittest.TestCase):
 
     def test_view_keys_and_kill_mark_the_switch(self):
         actions = (
-            lambda: tsesh.fzf_action("sessions"),
-            lambda: tsesh.kill("tmux", "$999999"),
+            lambda: muster.fzf_action("sessions"),
+            lambda: muster.kill("tmux", "$999999"),
         )
         for action in actions:
             with self.subTest(action=action), tempfile.TemporaryDirectory() as d:
-                env = {tsesh.PICKER_DIR_ENV: d, "FZF_PROMPT": ""}
+                env = {muster.PICKER_DIR_ENV: d, "FZF_PROMPT": ""}
                 with (
                     unittest.mock.patch.dict(os.environ, env),
                     contextlib.redirect_stdout(io.StringIO()),
                     unittest.mock.patch.object(
-                        tsesh,
+                        muster,
                         "tmux_bytes",
                         lambda *a: subprocess.CompletedProcess(a, 1, b"", b""),
                     ),
@@ -1800,7 +1824,7 @@ class PeersDue(unittest.TestCase):
     NOW = 1_000_000_000
 
     def due(self, *peers):
-        return tsesh.peers_due(list(peers), now_ms=self.NOW)
+        return muster.peers_due(list(peers), now_ms=self.NOW)
 
     def test_no_peers_means_nothing_to_collect(self):
         self.assertFalse(self.due())
@@ -1811,7 +1835,7 @@ class PeersDue(unittest.TestCase):
     def test_old_never_fetched_or_stale_peers_are_due(self):
         fresh = peer(fetched_at=self.NOW - 5_000)
         for other in (
-            peer(fetched_at=self.NOW - tsesh.PEER_FRESH_MS),
+            peer(fetched_at=self.NOW - muster.PEER_FRESH_MS),
             peer(fetched_at=None),
             peer(fetched_at=self.NOW, stale=True),
         ):
@@ -1820,7 +1844,7 @@ class PeersDue(unittest.TestCase):
 
 
 class FakeMurmur(unittest.TestCase):
-    """A murmur on PATH-equivalent (TSESH_MURMUR) that records its calls."""
+    """A murmur on PATH-equivalent (MUSTER_MURMUR) that records its calls."""
 
     def install(self, panes, mode="ok", peers=()):
         import json
@@ -1836,7 +1860,7 @@ class FakeMurmur(unittest.TestCase):
             json.dumps({"counts": {}, "panes": panes, "peers": list(peers)})
         )
         env = {
-            "TSESH_MURMUR": str(script),
+            "MUSTER_MURMUR": str(script),
             "FAKE_MURMUR_LOG": str(self.log),
             "FAKE_MURMUR_JSON": str(self.dir / "status.json"),
             "FAKE_MURMUR_MODE": mode,
@@ -1844,7 +1868,7 @@ class FakeMurmur(unittest.TestCase):
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
         self.addCleanup(patch.stop)
-        for var in ("TMUX", "TSESH_TMUX_SOCKET_PATH", "TSESH_TMUX_SOCKET_NAME"):
+        for var in ("TMUX", "MUSTER_TMUX_SOCKET_PATH", "MUSTER_TMUX_SOCKET_NAME"):
             hide = unittest.mock.patch.dict(os.environ)
             hide.start()
             self.addCleanup(hide.stop)
@@ -1861,7 +1885,7 @@ class FakeMurmur(unittest.TestCase):
 
 class MurmurProbe(FakeMurmur):
     def test_no_murmur_means_no_snapshot(self):
-        self.assertIsNone(murmur_panes())  # TSESH_MURMUR is nonexistent
+        self.assertIsNone(murmur_panes())  # MUSTER_MURMUR is nonexistent
 
     def test_capable_murmur_gives_panes_and_warms_the_cache(self):
         self.install([agent_pane()], peers=[peer(fetched_at=0)])
@@ -1882,19 +1906,19 @@ class MurmurProbe(FakeMurmur):
 
     def test_prefetched_read_is_the_one_used(self):
         self.install([agent_pane()])
-        tsesh.prefetch_murmur("all")
-        pending = tsesh._PENDING_STATUS
+        muster.prefetch_murmur("all")
+        pending = muster._PENDING_STATUS
         self.assertIsNotNone(pending)
-        tsesh.prefetch_murmur("all")  # a second call starts nothing more
-        self.assertIs(tsesh._PENDING_STATUS, pending)
+        muster.prefetch_murmur("all")  # a second call starts nothing more
+        self.assertIs(muster._PENDING_STATUS, pending)
         self.assertEqual([p["label"] for p in murmur_panes()], ["agent-a"])
-        self.assertIsNone(tsesh._PENDING_STATUS)
+        self.assertIsNone(muster._PENDING_STATUS)
         self.assertEqual(self.calls().count("status --json --cached"), 1)
 
     def test_views_without_murmur_are_not_prefetched(self):
         self.install([agent_pane()])
-        tsesh.prefetch_murmur("find")
-        self.assertIsNone(tsesh._PENDING_STATUS)
+        muster.prefetch_murmur("find")
+        self.assertIsNone(muster._PENDING_STATUS)
 
     def test_old_murmur_without_cached_is_ignored(self):
         self.install([agent_pane()], mode="old")
@@ -1909,7 +1933,7 @@ class MurmurProbe(FakeMurmur):
 
     def test_slow_murmur_times_out(self):
         self.install([agent_pane()], mode="slow")
-        with unittest.mock.patch.dict(os.environ, {"TSESH_MURMUR_TIMEOUT": "0.2"}):
+        with unittest.mock.patch.dict(os.environ, {"MUSTER_MURMUR_TIMEOUT": "0.2"}):
             self.assertIsNone(murmur_panes())
 
 
@@ -1919,9 +1943,9 @@ class MurmurSnapshotValidation(FakeMurmur):
     def setUp(self):
         cfg = config()
         for owner, attr, value in (
-            (tsesh, "load_config", lambda: cfg),
-            (tsesh, "zoxide_paths", list),
-            (tsesh.TmuxBackend, "snapshot", lambda self: {"notes": State.blocked}),
+            (muster, "load_config", lambda: cfg),
+            (muster, "zoxide_paths", list),
+            (muster.TmuxBackend, "snapshot", lambda self: {"notes": State.blocked}),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
@@ -1929,7 +1953,7 @@ class MurmurSnapshotValidation(FakeMurmur):
     def assert_legacy(self, pane):
         self.install([pane])
         self.assertIsNone(murmur_panes())
-        entries = tsesh.build_entries("all")
+        entries = muster.build_entries("all")
         self.assertFalse([e for e in entries if e.kind == "agent"])
         notes = next(e for e in entries if e.name == "notes")
         self.assertEqual(notes.agent_counts, ())
@@ -1992,7 +2016,7 @@ class MurmurSnapshotValidation(FakeMurmur):
         )
         (self.dir / "status.json").write_text(raw)
         self.assertIsNone(murmur_panes())
-        entries = tsesh.build_entries("sessions")
+        entries = muster.build_entries("sessions")
         self.assertEqual(entries[0].worst_state, State.blocked)
 
     def test_non_object_snapshot_falls_back(self):
@@ -2003,12 +2027,12 @@ class MurmurSnapshotValidation(FakeMurmur):
 
 class MurmurRows(FakeMurmur):
     def setUp(self):
-        cfg = config(sessions=(tsesh.SessionConfig(name="pinned", path="/tmp/pinned"),))
+        cfg = config(sessions=(muster.SessionConfig(name="pinned", path="/tmp/pinned"),))
         for owner, attr, value in (
-            (tsesh, "load_config", lambda: cfg),
-            (tsesh, "zoxide_paths", list),
+            (muster, "load_config", lambda: cfg),
+            (muster, "zoxide_paths", list),
             (
-                tsesh.TmuxBackend,
+                muster.TmuxBackend,
                 "snapshot",
                 lambda self: {"notes": None, "other": State.working},
             ),
@@ -2017,7 +2041,7 @@ class MurmurRows(FakeMurmur):
             setattr(owner, attr, value)
 
     def rows(self, mode="all"):
-        return tsesh.build_entries(mode)
+        return muster.build_entries(mode)
 
     def test_attention_agents_lead_the_all_view(self):
         self.install(
@@ -2035,16 +2059,16 @@ class MurmurRows(FakeMurmur):
 
     def test_snapshot_error_does_not_override_native_blocked(self):
         self.install([agent_pane(render_state="error")])
-        live = tsesh.LiveSessions()
+        live = muster.LiveSessions()
         live["notes"] = State.blocked
-        by_name = {e.name: e for e in tsesh.build_entries("sessions", live)}
+        by_name = {e.name: e for e in muster.build_entries("sessions", live)}
         self.assertEqual(by_name["notes"].worst_state, State.blocked)
 
     def test_snapshot_crashed_still_overrides_native_blocked(self):
         self.install([agent_pane(render_state="crashed")])
-        live = tsesh.LiveSessions()
+        live = muster.LiveSessions()
         live["notes"] = State.blocked
-        by_name = {e.name: e for e in tsesh.build_entries("sessions", live)}
+        by_name = {e.name: e for e in muster.build_entries("sessions", live)}
         self.assertEqual(by_name["notes"].worst_state, State.crashed)
 
     def test_agent_rows_are_not_in_the_sessions_view(self):
@@ -2066,8 +2090,8 @@ class MurmurRows(FakeMurmur):
         )
         notes = next(e for e in self.rows() if e.name == "notes")
         text = ANSI.sub("", notes.visible_text())
-        self.assertIn(f"{tsesh.STATE_GLYPH[State.working]}2", text)
-        self.assertIn(f"{tsesh.STATE_GLYPH[State.done]}1", text)
+        self.assertIn(f"{muster.STATE_GLYPH[State.working]}2", text)
+        self.assertIn(f"{muster.STATE_GLYPH[State.done]}1", text)
         self.assertNotIn("idle", text)
 
     def test_no_state_is_silently_dropped(self):
@@ -2078,12 +2102,12 @@ class MurmurRows(FakeMurmur):
         notes = next(e for e in self.rows() if e.name == "notes")
         self.assertEqual(sum(n for _, n in notes.agent_counts), 5)
         text = ANSI.sub("", notes.visible_text())
-        self.assertIn(f"{tsesh.STATE_GLYPH[State.crashed]}1", text)
+        self.assertIn(f"{muster.STATE_GLYPH[State.crashed]}1", text)
         self.assertIn("+2", text)  # the two weakest groups, counted not hidden
-        self.assertNotIn(tsesh.STATE_GLYPH[State.working], text)
+        self.assertNotIn(muster.STATE_GLYPH[State.working], text)
 
     def test_idle_agents_are_counted_not_dropped(self):
-        idle = tsesh.STATE_GLYPH[State.idle]
+        idle = muster.STATE_GLYPH[State.idle]
         self.install([agent_pane(pane="%1", render_state="idle")])
         notes = next(e for e in self.rows() if e.name == "notes")
         self.assertIn(f"{idle}1", ANSI.sub("", notes.visible_text()))
@@ -2096,7 +2120,7 @@ class MurmurRows(FakeMurmur):
         )
         notes = next(e for e in self.rows() if e.name == "notes")
         text = ANSI.sub("", notes.visible_text())
-        self.assertIn(f"{tsesh.STATE_GLYPH[State.working]}1 {idle}1", text)
+        self.assertIn(f"{muster.STATE_GLYPH[State.working]}1 {idle}1", text)
 
     def test_idle_joins_the_overflow_marker(self):
         states = ["crashed", "error", "blocked", "done", "idle"]
@@ -2108,7 +2132,7 @@ class MurmurRows(FakeMurmur):
         self.assertIn("+2", ANSI.sub("", notes.visible_text()))
 
     def test_counts_over_99_say_so(self):
-        entry = tsesh.Entry(
+        entry = muster.Entry(
             kind="tmux",
             name="big",
             session_name="big",
@@ -2116,8 +2140,8 @@ class MurmurRows(FakeMurmur):
             agent_counts=((State.working, 140), (State.done, 3)),
         )
         text = ANSI.sub("", entry.visible_text())
-        self.assertIn(f"{tsesh.STATE_GLYPH[State.working]}99+", text)
-        self.assertIn(f"{tsesh.STATE_GLYPH[State.done]}3", text)
+        self.assertIn(f"{muster.STATE_GLYPH[State.working]}99+", text)
+        self.assertIn(f"{muster.STATE_GLYPH[State.done]}3", text)
 
     def test_other_servers_do_not_count_toward_sessions(self):
         self.install([agent_pane(server={"kind": "label", "value": "private"})])
@@ -2134,7 +2158,7 @@ class MurmurRows(FakeMurmur):
     def test_agent_row_survives_the_fzf_round_trip(self):
         self.install([agent_pane()])
         row = next(e for e in self.rows() if e.kind == "agent").to_fzf_row()
-        payload = tsesh.EntryPayload.from_fzf_row(row)
+        payload = muster.EntryPayload.from_fzf_row(row)
         self.assertEqual(
             (payload.kind, payload.pane, payload.jump_target, payload.here),
             ("agent", "%1", "j1:abc", "1"),
@@ -2158,8 +2182,8 @@ class RemoteAttachments(FakeMurmur):
         ).stdout.split()[0]
         cfg = config()
         for owner, attr, value in (
-            (tsesh, "load_config", lambda: cfg),
-            (tsesh, "zoxide_paths", list),
+            (muster, "load_config", lambda: cfg),
+            (muster, "zoxide_paths", list),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
@@ -2167,7 +2191,7 @@ class RemoteAttachments(FakeMurmur):
     def entries(self, panes):
         self.install(panes)
         os.environ["TMUX"] = f"{self.sock},1,0"  # murmur's ambient server
-        return tsesh.build_entries("all")
+        return muster.build_entries("all")
 
     def remote(self, **over):
         return agent_pane(
@@ -2194,8 +2218,8 @@ class RemoteAttachments(FakeMurmur):
         )
         self.install([self.remote(attached_pane=self.pane)])
         os.environ["TMUX"] = f"{self.sock},1,0"  # what murmur saw
-        os.environ["TSESH_TMUX_SOCKET_PATH"] = str(other)  # what tsesh queries
-        entries = tsesh.build_entries("all")
+        os.environ["MUSTER_TMUX_SOCKET_PATH"] = str(other)  # what muster queries
+        entries = muster.build_entries("all")
         different = next(e for e in entries if e.name == "different")
         self.assertEqual(different.agent_counts, ())
 
@@ -2209,7 +2233,7 @@ class RemoteAttachments(FakeMurmur):
 
 @support.live("tmux")
 class StaleSocketAlias(FakeMurmur):
-    """The proof that a row is on tsesh's server must hold at the operation."""
+    """The proof that a row is on muster's server must hold at the operation."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -2249,17 +2273,17 @@ class StaleSocketAlias(FakeMurmur):
         self.alias.symlink_to(self.dirs["A"])
         cfg = config()
         for owner, attr, value in (
-            (tsesh, "load_config", lambda: cfg),
-            (tsesh, "zoxide_paths", list),
+            (muster, "load_config", lambda: cfg),
+            (muster, "zoxide_paths", list),
         ):
             self.addCleanup(setattr, owner, attr, getattr(owner, attr))
             setattr(owner, attr, value)
         physical_a = {"kind": "path", "value": str(self.dirs["A"].resolve() / "s")}
         self.install([agent_pane(pane="%0", server=physical_a, session_name="srvA")])
-        os.environ["TSESH_TMUX_SOCKET_PATH"] = str(self.alias / "s")
+        os.environ["MUSTER_TMUX_SOCKET_PATH"] = str(self.alias / "s")
         cfg2 = config()
-        with unittest.mock.patch.object(tsesh, "load_config", lambda: cfg2):
-            self.row = next(e for e in tsesh.build_entries("all") if e.kind == "agent")
+        with unittest.mock.patch.object(muster, "load_config", lambda: cfg2):
+            self.row = next(e for e in muster.build_entries("all") if e.kind == "agent")
         self.assertEqual(self.row.here, "1")
 
     def retarget(self):
@@ -2267,10 +2291,10 @@ class StaleSocketAlias(FakeMurmur):
         self.alias.symlink_to(self.dirs["B"])
 
     def test_preview_after_retarget_does_not_capture_the_other_server(self):
-        payload = tsesh.EntryPayload.from_fzf_row(self.row.to_fzf_row())
+        payload = muster.EntryPayload.from_fzf_row(self.row.to_fzf_row())
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            tsesh.preview(
+            muster.preview(
                 "",
                 payload.session_name,
                 "agent",
@@ -2284,7 +2308,7 @@ class StaleSocketAlias(FakeMurmur):
         self.retarget()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            tsesh.preview(
+            muster.preview(
                 "",
                 payload.session_name,
                 "agent",
@@ -2298,22 +2322,22 @@ class StaleSocketAlias(FakeMurmur):
         self.assertIn("host:", out.getvalue())
 
     def test_enter_after_retarget_delegates_instead_of_acting_on_the_other(self):
-        payload = tsesh.EntryPayload.from_fzf_row(self.row.to_fzf_row())
+        payload = muster.EntryPayload.from_fzf_row(self.row.to_fzf_row())
         self.retarget()
         switched = []
         with unittest.mock.patch.object(
-            tsesh.TmuxBackend,
+            muster.TmuxBackend,
             "switch",
             lambda self, name, target=None: switched.append(name),
         ):
-            self.assertEqual(tsesh.connect_agent(payload), 0)
+            self.assertEqual(muster.connect_agent(payload), 0)
         self.assertEqual(switched, [])
         self.assertIn("jump j1:abc", self.calls())
 
 
 @support.live("tmux")
 class AmbientServer(FakeMurmur):
-    """tsesh with no socket override talks to the server $TMUX names."""
+    """muster with no socket override talks to the server $TMUX names."""
 
     def test_here_follows_the_socket_in_tmux_env(self):
         tmp = Path(tempfile.mkdtemp())
@@ -2339,17 +2363,17 @@ class AmbientServer(FakeMurmur):
         os.environ["TMUX"] = f"{sock},1,0"
         cfg = config()
         with (
-            unittest.mock.patch.object(tsesh, "load_config", lambda: cfg),
-            unittest.mock.patch.object(tsesh, "zoxide_paths", list),
+            unittest.mock.patch.object(muster, "load_config", lambda: cfg),
+            unittest.mock.patch.object(muster, "zoxide_paths", list),
         ):
-            rows = {e.name: e for e in tsesh.build_entries("all")}
+            rows = {e.name: e for e in muster.build_entries("all")}
         self.assertEqual(rows["ambient"].here, "1")
         self.assertEqual(rows["elsewhere"].here, "")
-        payload = tsesh.EntryPayload.from_fzf_row(rows["ambient"].to_fzf_row())
-        old = tsesh.TmuxBackend.switch
-        tsesh.TmuxBackend.switch = lambda self, name, target=None: None
-        self.addCleanup(setattr, tsesh.TmuxBackend, "switch", old)
-        self.assertEqual(tsesh.connect_agent(payload), 0)
+        payload = muster.EntryPayload.from_fzf_row(rows["ambient"].to_fzf_row())
+        old = muster.TmuxBackend.switch
+        muster.TmuxBackend.switch = lambda self, name, target=None: None
+        self.addCleanup(setattr, muster.TmuxBackend, "switch", old)
+        self.assertEqual(muster.connect_agent(payload), 0)
         active = subprocess.run(
             [*tmux, "display-message", "-p", "-t", "notes", "#{pane_id}"],
             capture_output=True,
@@ -2358,18 +2382,18 @@ class AmbientServer(FakeMurmur):
         ).stdout.strip()
         self.assertEqual(active, pane)
         # The default-server row must go through murmur, not touch this pane.
-        other = tsesh.EntryPayload.from_fzf_row(rows["elsewhere"].to_fzf_row())
-        tsesh.connect_agent(other)
+        other = muster.EntryPayload.from_fzf_row(rows["elsewhere"].to_fzf_row())
+        muster.connect_agent(other)
         self.assertIn("jump j1:abc", self.calls())
 
     def test_unknown_identity_is_not_local(self):
         self.install([agent_pane(server={"kind": "bogus"})])
         cfg = config()
         with (
-            unittest.mock.patch.object(tsesh, "load_config", lambda: cfg),
-            unittest.mock.patch.object(tsesh, "zoxide_paths", list),
+            unittest.mock.patch.object(muster, "load_config", lambda: cfg),
+            unittest.mock.patch.object(muster, "zoxide_paths", list),
         ):
-            rows = [e for e in tsesh.build_entries("all") if e.kind == "agent"]
+            rows = [e for e in muster.build_entries("all") if e.kind == "agent"]
         self.assertTrue(all(e.here == "" for e in rows))
 
 
@@ -2380,51 +2404,51 @@ class AgentClear(FakeMurmur):
         self.install([])
         # main() pins the server it resolved; do not leak that pin.
         pins = unittest.mock.patch.multiple(
-            tsesh, PINNED_SOCKET=None, START_SOCKET=None
+            muster, PINNED_SOCKET=None, START_SOCKET=None
         )
         pins.start()
         self.addCleanup(pins.stop)
 
     def test_ctrl_x_passes_the_rows_jump_target(self):
-        field = tsesh.FZF_ROW_FIELDS.index("jump_target") + 1
-        self.assertIn(f"--jump-target={{{field}}}", tsesh.kill_bind())
+        field = muster.FZF_ROW_FIELDS.index("jump_target") + 1
+        self.assertIn(f"--jump-target={{{field}}}", muster.kill_bind())
 
     def test_an_agent_row_clears_by_its_jump_target(self):
         self.assertEqual(
-            tsesh.main(["kill", "--kind=agent", "--jump-target=j1:abc"]), 0
+            muster.main(["kill", "--kind=agent", "--jump-target=j1:abc"]), 0
         )
         self.assertEqual(self.calls(), ["clear --target j1:abc"])
 
     def test_no_clear_without_a_token_or_off_an_agent_row(self):
-        tsesh.main(["kill", "--kind=agent", "--jump-target="])
+        muster.main(["kill", "--kind=agent", "--jump-target="])
         for kind in ("tmux", "default", "zoxide", "find", ""):
-            tsesh.main(["kill", f"--kind={kind}", "--jump-target=j1:abc"])
+            muster.main(["kill", f"--kind={kind}", "--jump-target=j1:abc"])
         self.assertEqual(self.calls(), [])
 
 
 class AgentEnter(FakeMurmur):
     def pick(self, entry, **kw):
-        old = tsesh.run_fzf
-        tsesh.run_fzf = lambda mode, query, **_: (
+        old = muster.run_fzf
+        muster.run_fzf = lambda mode, query, **_: (
             subprocess.CompletedProcess([], 0, stdout=entry.to_fzf_row() + "\n"),
             None,
         )
-        self.addCleanup(setattr, tsesh, "run_fzf", old)
-        return tsesh.pick_and_connect(**kw)
+        self.addCleanup(setattr, muster, "run_fzf", old)
+        return muster.pick_and_connect(**kw)
 
     def agent_entry(self, socket=None, **over):
         self.install([agent_pane(**over)])
         if socket:
-            override = {"TSESH_TMUX_SOCKET_PATH": str(socket)}
+            override = {"MUSTER_TMUX_SOCKET_PATH": str(socket)}
             patch = unittest.mock.patch.dict(os.environ, override)
             patch.start()
             self.addCleanup(patch.stop)
         with unittest.mock.patch.object(
-            tsesh.TmuxBackend, "snapshot", lambda self: {"notes": None}
+            muster.TmuxBackend, "snapshot", lambda self: {"notes": None}
         ):
             cfg = config()
-            with unittest.mock.patch.object(tsesh, "load_config", lambda: cfg):
-                return next(e for e in tsesh.build_entries("all") if e.kind == "agent")
+            with unittest.mock.patch.object(muster, "load_config", lambda: cfg):
+                return next(e for e in muster.build_entries("all") if e.kind == "agent")
 
     def test_other_server_goes_through_murmur_jump(self):
         entry = self.agent_entry(server={"kind": "label", "value": "private"})
@@ -2443,9 +2467,9 @@ class AgentEnter(FakeMurmur):
         with (
             unittest.mock.patch.dict(os.environ, env),
             unittest.mock.patch.object(
-                tsesh, "client_tmux", lambda *a, **k: tmux_calls.append(a)
+                muster, "client_tmux", lambda *a, **k: tmux_calls.append(a)
             ),
-            unittest.mock.patch.object(tsesh, "pause_for_error", lambda: None),
+            unittest.mock.patch.object(muster, "pause_for_error", lambda: None),
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(self.pick(entry, client="/dev/pts/7"), 1)
@@ -2462,14 +2486,14 @@ class AgentEnter(FakeMurmur):
         with (
             unittest.mock.patch.dict(os.environ, env),
             unittest.mock.patch.object(
-                tsesh,
+                muster,
                 "client_tmux",
                 lambda *a: (
                     tmux_calls.append(a) or subprocess.CompletedProcess(a, 1, b"", b"")
                 ),
             ),
             unittest.mock.patch.object(
-                tsesh, "pause_for_error", lambda: paused.append(1)
+                muster, "pause_for_error", lambda: paused.append(1)
             ),
             contextlib.redirect_stderr(io.StringIO()) as err,
         ):
@@ -2507,7 +2531,7 @@ class AgentEnter(FakeMurmur):
         self.addCleanup(inside.stop)
         switched = []
         with unittest.mock.patch.object(
-            tsesh.TmuxBackend,
+            muster.TmuxBackend,
             "switch",
             lambda self, name, target=None: switched.append((name, target)),
         ):

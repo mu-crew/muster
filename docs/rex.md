@@ -1,12 +1,12 @@
 # Rex
 
-tsesh works the same from a tmux client and from a [Rex](https://www.superlogical.com/rex)
+muster works the same from a tmux client and from a [Rex](https://www.superlogical.com/rex)
 pane: one picker lists tmux sessions, Rex sessions, directories and agents,
 and Enter takes you to the row in whichever multiplexer holds it.
 
-## When tsesh is in Rex
+## When muster is in Rex
 
-tsesh counts as running in Rex when `TERM_PROGRAM=rex` and Rex has set
+muster counts as running in Rex when `TERM_PROGRAM=rex` and Rex has set
 `$REX_BLOCK` (older Rex builds set `$REX_SESSION` instead), and `$TMUX` is
 unset. A tmux client running in a Rex tab counts as tmux, because that is
 where its keys go.
@@ -34,7 +34,7 @@ the active one) above the contents of the active window's focused pane.
 | Rex session | Shows it in Rex.app and, on macOS, brings Rex.app to the front | Shows it |
 | Live tmux session | Switches the client | Opens it in a new Rex tab (`tmux attach-session`) and shows that tab |
 | Pinned, zoxide or find row | Switches to its tmux session, creating it first if needed | Shows the live Rex or tmux session of that name (tmux in a new tab); otherwise creates a Rex session |
-| Agent | See [agents.md](agents.md) | `murmur jump`; a tmux agent opens in a new Rex tab, which tsesh shows |
+| Agent | See [agents.md](agents.md) | `murmur jump`; a tmux agent opens in a new Rex tab, which muster shows |
 
 A Rex session created from a directory row gets the row's name and starts in
 its directory, so it never carries one of Rex's generated names. A pinned
@@ -51,13 +51,13 @@ attention rows name the multiplexer too. A Rex agent is reached through
 releases after 3.1.2 say so instead of jumping.
 
 murmur 3.1.1 and older do not handle a jump from a Rex pane completely: 3.1.0
-misses current Rex panes, and neither shows the tab it opens. tsesh covers both,
+misses current Rex panes, and neither shows the tab it opens. muster covers both,
 passing `$REX_BLOCK` as `$REX_SESSION` to `murmur jump` and showing the new tab
 afterwards. With murmur 3.1.2 or later both steps are redundant and harmless.
 
-## Opening tsesh in Rex
+## Opening muster in Rex
 
-Run `tsesh pick-and-connect` in any Rex pane, or `tsesh pick-and-connect
+Run `muster pick-and-connect` in any Rex pane, or `muster pick-and-connect
 --mode agents` for the agents view. [mu-crew/dotfiles](https://github.com/mu-crew/dotfiles)
 binds both in a floating Rex layer, the way `prefix s` and `prefix a` open a
 tmux popup: `cmd+b s` for the picker, and `cmd+b a` or `cmd+j` for the agents
@@ -67,6 +67,6 @@ view (see its `docs/rex.md`).
 
 | Variable | Effect |
 | --- | --- |
-| `TSESH_REX` | The `rex` to run (default `rex` on `PATH`). Set it empty to turn Rex support off. |
-| `REX_CLIENT` | The Rex.app client to show sessions in, by label or ID. Unset, tsesh uses the Rex.app running on this machine, even when other machines' Rex.apps are attached to the same server; sessions are shown nowhere else. With `$REX_CLIENT` set, that client is used as named. Rex rows are listed only when there is a client to show them in. |
-| `REX_SERVER` | Ignored: tsesh always talks to this machine's Rex server. |
+| `MUSTER_REX` | The `rex` to run (default `rex` on `PATH`). Set it empty to turn Rex support off. |
+| `REX_CLIENT` | The Rex.app client to show sessions in, by label or ID. Unset, muster uses the Rex.app running on this machine, even when other machines' Rex.apps are attached to the same server; sessions are shown nowhere else. With `$REX_CLIENT` set, that client is used as named. Rex rows are listed only when there is a client to show them in. |
+| `REX_SERVER` | Ignored: muster always talks to this machine's Rex server. |
