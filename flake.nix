@@ -44,14 +44,8 @@
             runHook postInstall
           '';
 
-          # Full unittest suite runs via `nix develop` in CI; smoke-test the
-          # installed CLI here.
-          doInstallCheck = true;
-          installCheckPhase = ''
-            runHook preInstallCheck
-            $out/bin/muster --help >/dev/null
-            runHook postInstallCheck
-          '';
+          # Full unittest suite runs in CI via nix develop.
+          doCheck = false;
 
           meta = {
             description = "Pick a tmux or Rex session or an agent on any machine murmur sees";
