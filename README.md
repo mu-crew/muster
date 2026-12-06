@@ -45,11 +45,12 @@ and [eza](https://github.com/eza-community/eza) are used when present.
 [murmur](https://github.com/mu-crew/murmur) (agents view, jumps to agents on
 other hosts) and [Rex](https://www.superlogical.com/rex) are optional.
 
-With npm, the `muster` command goes on PATH (for Rex panes and scripts too),
-and `npm update -g @mu-crew/muster` is the only update step:
+With npm (or Nix), the `muster` command goes on PATH (for Rex panes and scripts too),
+and `npm update -g @mu-crew/muster` (or `nix profile upgrade`) is the only update step:
 
 ```sh
 npm install -g @mu-crew/muster
+# or: nix profile add github:mu-crew/muster (also exposes overlays.default)
 ```
 
 In tmux or vtmux, bind the keys from that same install by adding this to
