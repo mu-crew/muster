@@ -5,6 +5,17 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-17
+
+### Added
+
+- Nix flake (`flake.nix`) and Nix CI workflow.
+- Docs: leaving-TPM section in `README.md` and `bind` listed in `docs/keys-and-views.md`.
+
+### Fixed
+
+- CI: set `TERM=xterm-256color` for headless `LiveTmux` client tests; skip `checkPhase` in Nix package build (full suite runs in CI).
+
 ## [3.1.0] - 2026-11-29
 
 ### Added
